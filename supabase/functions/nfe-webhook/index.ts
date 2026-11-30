@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { resolveNfeNumber } from '../_shared/nfe-number.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -118,11 +119,12 @@ Deno.serve(async (req) => {
     }
 
     if (evento === 'nfe.autorizada') {
-      updateData.chave_acesso = dados.chave_acesso
-      updateData.protocolo = dados.protocolo
-      updateData.numero = dados.numero
-      if (dados.danfe_url) updateData.danfe_url = dados.danfe_url
-      if (dados.xml_url) updateData.xml_url = dados.xml_url
+      if (dados?.chave_acesso || dados?.chave) updateData.chave_acesso = dados.chave_acesso || dados.chave
+      if (dados?.protocolo) updateData.protocolo = dados.protocolo
+      const numero = resolveNfeNumber(dados || {})
+      if (numero) updateData.numero = numero
+      if (dados?.danfe_url) updateData.danfe_url = dados.danfe_url
+      if (dados?.xml_url) updateData.xml_url = dados.xml_url
     }
 
     if (evento === 'nfe.rejeitada' || evento === 'nfe.denegada') {

@@ -1,5 +1,12 @@
 # Roadmap — Retomada ComandaTech
 
+## NF-e — número oficial ausente (30/11)
+- [x] Exibir e pesquisar número oficial pela chave quando ausente; salvar o mesmo fallback no retorno da emissão e webhook, sem retransmissão.
+- [x] Preparar correção idempotente dos números ausentes nas autorizadas/canceladas, com espelho automático para VPS.
+- [x] 355 testes aprovados; correção SQL aplicada duas vezes em base descartável (3 números corrigidos, 0 na repetição, identidade preservada). Monitor/detalhes/listagem, busca e F5 conferidos com dados controlados.
+- [ ] Conferir número da NF-e real — sessão autenticada disponível está sem empresa; exige acesso autorizado à loja. Nenhuma emissão para testar.
+- [ ] Aplicar correção dos registros antigos na VPS — depende de implantação autorizada; nenhum acesso direto disponível nesta sessão.
+
 ## Correção de gravação dos itens — autorizada (24/11)
 - [x] Mapear somente campos persistidos na criação dos itens e limpar rascunhos antigos no envio, mantendo IDs, valores, vínculos e regras TEF.
 - [x] 32 testes de regressão aprovados: campos auxiliares descartados, rascunho antigo carregado do cache e retomado pelo botão, falha parcial com IDs preservados e regressões Express/Venda Rápida; build OK. Sem cobrança, emissão real ou publicação.

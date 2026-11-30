@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { loadNfeSearch, matchesNfeSearch } from '@/lib/nfeSearch';
+import { resolveNfeNumber } from '../../supabase/functions/_shared/nfe-number';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -237,7 +238,7 @@ export default function NFeMonitor() {
       const text = await baixarXmlNFe(company.id, record.nfe_id);
       const blob = new Blob([text], { type: 'application/xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
-      const name = record.chave_acesso || `nfe-${record.serie ?? 'X'}-${record.numero ?? record.id.slice(0, 8)}`;
+      const name = record.chave_acesso || `nfe-${record.serie ?? 'X'}-${resolveNfeNumber(record) ?? record.id.slice(0, 8)}`;
       const a = document.createElement('a');
       a.href = url;
       a.download = `${name}.xml`;
@@ -384,7 +385,7 @@ export default function NFeMonitor() {
 
                       return (
                         <TableRow key={record.id}>
-                          <TableCell className="font-mono">{record.numero || '—'}/{record.serie || '—'}</TableCell>
+                          <TableCell className="font-mono">{resolveNfeNumber(record) || '—'}/{record.serie || '—'}</TableCell>
                           <TableCell className="max-w-[200px] truncate" title={record.destinatario?.razao_social}>
                             {record.destinatario?.razao_social || record.destinatario?.cnpj || record.destinatario?.cpf || '—'}
                           </TableCell>
@@ -492,7 +493,7 @@ export default function NFeMonitor() {
                   </div>
                   <div>
                     <span className="text-muted-foreground">Número / Série</span>
-                    <p className="font-medium">{selectedRecord.numero || '—'} / {selectedRecord.serie || '—'}</p>
+                    <p className="font-medium">{resolveNfeNumber(selectedRecord) || '—'} / {selectedRecord.serie || '—'}</p>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Valor Total</span>

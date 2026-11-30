@@ -11,6 +11,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { resolveNfeApiUrl } from '../_shared/fiscal-api-url.ts'
 import { withNfeProductCode } from '../_shared/nfe-product-code.ts'
+import { resolveNfeNumber } from '../_shared/nfe-number.ts'
 import { canEditNfe, canDeleteNfe, nfeEventTextValid } from '../_shared/nfe-record-actions.ts'
 
 const corsHeaders = {
@@ -213,7 +214,7 @@ Deno.serve(async (req) => {
           company_id: companyId,
           external_id: record.external_id,
           nfe_id: d?.id ? String(d.id) : null,
-          numero: d?.numero ? String(d.numero) : null,
+          numero: resolveNfeNumber(d || {}) ?? resolveNfeNumber(record),
           serie: d?.serie ? String(d.serie) : (payload?.serie ? String(payload.serie) : null),
           chave_acesso: d?.chave_acesso || d?.chave || null,
           protocolo: d?.protocolo || null,

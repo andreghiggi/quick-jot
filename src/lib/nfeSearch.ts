@@ -1,10 +1,12 @@
+import { resolveNfeNumber } from '../../supabase/functions/_shared/nfe-number';
+
 export const normalizeNfeSearch = (value: unknown) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 export function matchesNfeSearch(record: any, search: string) {
   const term = normalizeNfeSearch(search);
   if (!term) return true;
   const dest = record.destinatario || {};
-  const fields = [dest.razao_social, dest.nome, record.numero, record.chave_acesso, record.protocolo, record.external_id];
+  const fields = [dest.razao_social, dest.nome, resolveNfeNumber(record), record.chave_acesso, record.protocolo, record.external_id];
   const document = search.replace(/\D/g, '');
   return fields.some(v => normalizeNfeSearch(v).includes(term)) ||
     (/^[\d\s./-]+$/.test(search.trim()) && !!document && [dest.cnpj, dest.cpf].some(v => String(v || '').replace(/\D/g, '').includes(document)));

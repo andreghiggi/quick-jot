@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { loadNfeSearch, matchesNfeSearch } from './nfeSearch';
 
 describe('busca de NF-e', () => {
+  it('encontra número oficial sem zeros quando o campo está vazio e só existe a chave', () => {
+    const r = { numero: null, chave_acesso: '35261112345678000199550020000001421123456780' };
+    expect(matchesNfeSearch(r, '142')).toBe(true);
+    expect(matchesNfeSearch(r, '999')).toBe(false);
+  });
   const record = { destinatario: { razao_social: 'João Comércio Ltda', cnpj: '12.345.678/0001-99' }, numero: '123' };
   it('busca parte do nome sem depender de acento ou caixa', () => {
     expect(matchesNfeSearch(record, 'JOAO comercio')).toBe(true);

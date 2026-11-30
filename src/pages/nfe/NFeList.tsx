@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadNfeSearch } from '@/lib/nfeSearch';
+import { resolveNfeNumber } from '../../../supabase/functions/_shared/nfe-number';
 import { Link } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuthContext } from '@/contexts/AuthContext';
@@ -217,7 +218,7 @@ export default function NFeList() {
                   <tbody>
                     {items.map((n) => (
                       <tr key={n.id} className="border-t hover:bg-muted/30">
-                        <td className="px-3 py-2 font-mono">{n.numero || '—'}</td>
+                        <td className="px-3 py-2 font-mono">{resolveNfeNumber(n) || '—'}</td>
                         <td className="px-3 py-2">{n.serie || '—'}</td>
                         <td className="px-3 py-2">
                           {n.destinatario?.razao_social || n.destinatario?.nome || n.destinatario?.cnpj || '—'}
