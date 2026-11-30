@@ -17,6 +17,12 @@ const changelog: ChangelogEntry[] = [
   {
     date: '30/11/2026',
     version: '1.76.0-beta',
+    type: 'feature',
+    description: 'Configurações → Geral: envio, substituição e remoção do logotipo da empresa, separado do banner. Usa o campo já disponível no DANFE NF-e e nas impressões NFC-e que recebem a logo, preservando proporções e regras existentes. Personalização do PDF oficial da NFS-e depende de confirmação do serviço fiscal; nenhuma alteração em emissão, XML ou TEF.',
+  },
+  {
+    date: '30/11/2026',
+    version: '1.76.0-beta',
     type: 'fix',
     description: 'NF-e: o número oficial passa a aparecer no Monitor, nos detalhes e na listagem mesmo quando o serviço fiscal informa somente a chave de acesso. A busca também reconhece esse número, e os retornos de autorização passam a registrá-lo pela chave quando ausente. Correção dos registros antigos preparada para implantação; sem emitir ou retransmitir notas, alterar séries, NFC-e ou TEF.',
   },

@@ -1,5 +1,12 @@
 # Roadmap — Retomada ComandaTech
 
+## Logotipo da empresa — documentos fiscais (30/11)
+- [x] Campo em Configurações → Geral com envio, substituição e remoção da logo, usando o cadastro existente consumido por NF-e/NFC-e, sem alterar emissão ou impressão de outras lojas.
+- [x] 368 testes aprovados; envio, prévia após F5 e remoção conferidos no computador/celular com persistência simulada; build OK, nenhuma emissão ou publicação.
+- [ ] Validar salvamento e impressão reais na loja — sessão autorizada não tem empresa vinculada; não foi possível confirmar upload real nem impressão física.
+- [ ] Expandir logo a todas as reimpressões NFC-e e conferir bobinas 58/80mm — Monitor atualmente imprime sem opções da empresa; expansão depende de piloto por loja, preservando regra de impressão isolada.
+- [ ] Personalizar logo na NFS-e — PDF fornecido pronto pelo serviço fiscal; contrato de personalização não confirmado, não alterar documento oficial nem inventar parâmetro.
+
 ## NF-e — prioridade fiscal do cadastro (30/11)
 - [x] Compartilhar prioridade produto → regra para NCM/CEST/CFOP na inclusão e duplicação, mantendo enquadramento/alíquotas na regra, preços originais e NFC-e intacta.
 - [x] 362 testes aprovados e inclusão/duplicação conferidas na tela com dados controlados: NCM/CFOP do produto, enquadramento da regra e preço original preservado; sem emissão fiscal ou publicação.

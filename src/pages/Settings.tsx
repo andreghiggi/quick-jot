@@ -26,6 +26,7 @@ import { FloristDeliveryShiftsSettings } from '@/components/settings/FloristDeli
 import { FloristSameDaySettings } from '@/components/settings/FloristSameDaySettings';
 import { FloristStockSettings } from '@/components/settings/FloristStockSettings';
 import { ButtonColorPicker } from '@/components/settings/ButtonColorPicker';
+import { CompanyLogoSettings } from '@/components/settings/CompanyLogoSettings';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import autoPrinterTemplate from '../../scripts/auto_printer.py?raw';
 import instalarImpressaoCmd from '../../scripts/instalar_impressao.cmd?raw';
@@ -640,6 +641,8 @@ if errorlevel 1 (
               </Button>
             </CardContent>
           </Card>
+
+          <CompanyLogoSettings />
 
           <Card>
             <CardHeader>
