@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { nfeDanfeHtml } from './nfeDanfe';
+import { nfeDanfeHtml, nfeDanfeSaveName } from './nfeDanfe';
+
+describe('NF-e PDF save name', () => {
+  it('includes the official number and recipient name', () => {
+    expect(nfeDanfeSaveName('2', 'OAB SUBSECAO DE GUAPORE')).toBe('NF-e 000000002 - OAB SUBSECAO DE GUAPORE');
+  });
+  it('removes characters forbidden in Windows file names', () => {
+    expect(nfeDanfeSaveName('10', 'Cliente / Loja: "A"\\B?*<>|')).toBe('NF-e 000000010 - Cliente Loja A B');
+  });
+  it('does not invent a fiscal number when it is missing', () => {
+    expect(nfeDanfeSaveName('', '')).toBe('NF-e sem número - Consumidor');
+  });
+});
 
 describe('NF-e draft fiscal safety', () => {
   it('preview never uses persisted key or authorization protocol', () => {

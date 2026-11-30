@@ -18,6 +18,14 @@ export const nfeLogoSrc = (v: unknown) => {
   return /^(https?:\/\/|data:image\/)/i.test(url) ? url : '';
 };
 
+/** Suggested PDF name only; never assigns or changes the fiscal number. */
+export function nfeDanfeSaveName(numero: unknown, cliente: unknown): string {
+  const clean = (value: unknown) => String(value ?? '').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+  const digits = String(numero ?? '').replace(/\D/g, '');
+  const identity = digits && Number(digits) > 0 ? digits.padStart(9, '0') : 'sem número';
+  return `NF-e ${identity} - ${clean(cliente) || 'Consumidor'}`;
+}
+
 /** Shared read-only model 55 sheet. Blank fiscal identifiers in preview are intentional. */
 export function nfeDanfeHtml(company: any, p: any, preview = true): string {
   const d = p.destinatario || {}, e = d.endereco || {}, t = p.transporte || {};
@@ -51,7 +59,7 @@ export function nfeDanfeHtml(company: any, p: any, preview = true): string {
   ];
   // Before authorization tax bases are unknown: do not infer credit from CSOSN/aliquot alone.
   const taxValue = (v: unknown) => preview && v == null ? '' : number(v);
-  return `<article class="nf55-sheet">
+  return `<article class="nf55-sheet" data-save-name="${esc(nfeDanfeSaveName(preview ? '' : p.numero, d.razao_social))}">
   ${preview ? '<div class="nf55-banner">PRÉ-VISUALIZAÇÃO — SEM VALOR FISCAL</div><div class="nf55-watermark">PRÉ-VISUALIZAÇÃO</div>' : ''}
   <div class="nf55-receipt">${row(`<div>${cell('', `RECEBEMOS DE ${company.razao_social || company.name || ''} OS PRODUTOS E/OU SERVIÇOS CONSTANTES DA NOTA FISCAL ELETRÔNICA INDICADA ABAIXO. EMISSÃO: ${date(p.data_emissao)} VALOR TOTAL: R$ ${number(p.valor_total)} DESTINATÁRIO: ${d.razao_social || ''}`)}${row(cell('DATA DE RECEBIMENTO', '') + cell('IDENTIFICAÇÃO E ASSINATURA DO RECEBEDOR', ''), '1fr 4fr')}</div><div class="nf55-cell nf55-center"><b>NF-e</b><br><b>Nº. ${esc(nfNumber)}<br>Série ${esc(serie)}</b></div>`, '4fr 1fr')}</div>
   ${row(`<div class="nf55-cell nf55-issuer"><i>IDENTIFICAÇÃO DO EMITENTE</i>${logo}<strong>${esc(company.razao_social || company.name)}</strong><div>${esc(addr)}</div><div>${esc(company.address_neighborhood)} - ${esc(formatCep(company.address_cep || ''))}</div><div>${esc(company.address_city)} - ${esc(company.address_state)} Fone/Fax: ${esc(company.phone)}</div></div>
@@ -104,7 +112,9 @@ export function openNfeDanfe(html: string, print = false): void {
   const w = window.open('', '_blank', 'width=1000,height=1000');
   if (!w) throw new Error('Libere pop-ups para visualizar o DANFE.');
   const css = Array.from(document.querySelectorAll('link[rel="stylesheet"],style')).map(n => n.outerHTML).join('');
-  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>DANFE NF-e modelo 55</title>${css}</head><body class="nf55-print">${html}</body></html>`);
+  const sheet = new DOMParser().parseFromString(html, 'text/html');
+  const saveName = sheet.querySelector('.nf55-sheet')?.getAttribute('data-save-name') || 'DANFE NF-e modelo 55';
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(saveName)}</title>${css}</head><body class="nf55-print">${html}</body></html>`);
   w.document.close();
   if (print) w.onload = () => { w.focus(); w.print(); };
 }
