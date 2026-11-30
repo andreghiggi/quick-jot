@@ -14,3 +14,14 @@ describe('NF-e draft fiscal safety', () => {
     expect(html).toContain('100,00');
   });
 });
+
+describe('NF-e DANFE logo', () => {
+  it('draws the store logo in the issuer box', () => {
+    const html = nfeDanfeHtml({ logo_url: 'https://cdn.exemplo.com/logo.png' }, {});
+    expect(html).toContain('<img class="nf55-logo" src="https://cdn.exemplo.com/logo.png"');
+  });
+  it('keeps the issuer box text-only without a usable logo', () => {
+    expect(nfeDanfeHtml({}, {})).not.toContain('<img');
+    expect(nfeDanfeHtml({ logo_url: 'javascript:alert(1)' }, {})).not.toContain('<img');
+  });
+});

@@ -259,6 +259,7 @@
 .nf55-issuer { text-align:center; display:flex; flex-direction:column; justify-content:center; position:relative; min-height:30mm; padding-top:5mm; }
 .nf55-issuer i { position:absolute; top:.5mm; width:100%; left:0; font-size:6pt; }
 .nf55-issuer strong { font-size:12pt; }
+.nf55-logo { max-height:13mm; max-width:50mm; object-fit:contain; align-self:center; margin-bottom:1mm; }
 .nf55-operation { text-align:left; padding:2mm; position:relative; }
 .nf55-operation b { position:absolute; right:0; bottom:1mm; border:.2mm solid hsl(var(--fiscal-ink)); padding:.7mm 1mm; font-size:12pt; }
 .nf55-barcode { height:15mm; display:flex; align-items:center; justify-content:center; }

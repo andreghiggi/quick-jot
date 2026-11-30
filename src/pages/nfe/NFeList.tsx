@@ -6,7 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
-import { Loader2, Plus, RefreshCw, FileText, MoreHorizontal, Pencil, Trash2, Eye, Mail, Copy, MessageSquare, XCircle } from 'lucide-react';
+import { Loader2, Plus, RefreshCw, FileText, MoreHorizontal, Pencil, Trash2, Mail, Copy, MessageSquare, XCircle, Printer, Download } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -16,6 +16,7 @@ import { canEditNfe, canDeleteNfe, nfeEventTextValid } from '../../../supabase/f
 import { toast } from 'sonner';
 import { nfeDanfeFromXml, openNfeDanfe } from '@/lib/nfeDanfe';
 import { readNfeInvokeError, nfeFailureMessage } from '@/lib/nfeErrors';
+import { downloadNfeXml, nfeXmlFileName, nfeXmlFromResponse } from '@/lib/nfeXml';
 
 type NFe = {
   id: string;
@@ -92,18 +93,32 @@ export default function NFeList() {
     finally { setBusy(false); }
   }
 
-  async function viewDanfe(note: NFe) {
-    if (!company?.id || !note.nfe_id) return;
+  async function fetchXml(note: NFe): Promise<string> {
+    const { data, error } = await supabase.functions.invoke('nfe-proxy', {
+      body: { action: 'xml', companyId: company!.id, nfeId: note.nfe_id, recordId: note.id },
+    });
+    if (error) throw error;
+    const xml = nfeXmlFromResponse(data);
+    if (!xml) throw new Error(nfeFailureMessage(data) || 'XML autorizado não disponível para esta NF-e.');
+    return xml;
+  }
+
+  async function printDanfe(note: NFe) {
+    if (!company?.id || !note.nfe_id || opening) return;
     setOpening(note.id);
     try {
-      const { data, error } = await supabase.functions.invoke('nfe-proxy', {
-        body: { action: 'xml', companyId: company.id, nfeId: note.nfe_id, recordId: note.id },
-      });
-      if (error) throw error;
-      const result = data?.data || data;
-      const xml = typeof result === 'string' ? result : result?.xml_content || result?.xml || result?.xml_retorno;
-      if (typeof xml !== 'string' || !xml.trim().startsWith('<')) throw new Error(nfeFailureMessage(data) || 'XML autorizado não disponível para esta NF-e.');
-      openNfeDanfe(nfeDanfeFromXml(xml));
+      openNfeDanfe(nfeDanfeFromXml(await fetchXml(note), (company as any).logo_url), true);
+    } catch (error) { toast.error(await readNfeInvokeError(error)); }
+    finally { setOpening(null); }
+  }
+
+  async function downloadXml(note: NFe) {
+    if (!company?.id || !note.nfe_id || opening) return;
+    setOpening(note.id);
+    try {
+      const xml = await fetchXml(note);
+      downloadNfeXml(xml, nfeXmlFileName(note, xml));
+      toast.success('XML da NF-e baixado.');
     } catch (error) { toast.error(await readNfeInvokeError(error)); }
     finally { setOpening(null); }
   }
@@ -227,7 +242,8 @@ export default function NFeList() {
                             {n.status === 'autorizada' && <DropdownMenu>
                               <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="Opções da NF-e" title="Opções da NF-e" disabled={opening === n.id}>{opening === n.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <MoreHorizontal className="w-4 h-4" />}</Button></DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <DropdownMenuItem disabled={!n.nfe_id} onSelect={() => viewDanfe(n)}><Eye className="w-4 h-4 mr-2" />Visualizar</DropdownMenuItem>
+                                <DropdownMenuItem disabled={!n.nfe_id} onSelect={() => printDanfe(n)}><Printer className="w-4 h-4 mr-2" />Visualizar / Imprimir DANFE</DropdownMenuItem>
+                                <DropdownMenuItem disabled={!n.nfe_id} onSelect={() => downloadXml(n)}><Download className="w-4 h-4 mr-2" />Baixar XML</DropdownMenuItem>
                                 <DropdownMenuItem onSelect={() => showAction(n, 'email')}><Mail className="w-4 h-4 mr-2" />Enviar por e-mail</DropdownMenuItem>
                                 <DropdownMenuItem asChild><Link to={`/nfe/nova?duplicar=${n.id}`}><Copy className="w-4 h-4 mr-2" />Duplicar</Link></DropdownMenuItem>
                                 <DropdownMenuItem onSelect={() => showAction(n, 'correcao')}><MessageSquare className="w-4 h-4 mr-2" />Carta de correção</DropdownMenuItem>
