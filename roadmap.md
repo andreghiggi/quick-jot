@@ -1,5 +1,10 @@
 # Roadmap — Retomada ComandaTech
 
+## NF-e — prioridade fiscal do cadastro (30/11)
+- [x] Compartilhar prioridade produto → regra para NCM/CEST/CFOP na inclusão e duplicação, mantendo enquadramento/alíquotas na regra, preços originais e NFC-e intacta.
+- [x] 362 testes aprovados e inclusão/duplicação conferidas na tela com dados controlados: NCM/CFOP do produto, enquadramento da regra e preço original preservado; sem emissão fiscal ou publicação.
+- [ ] Conferir com cadastro real da loja — depende de acesso autorizado ao contexto da empresa; validação desta rodada usou dados controlados.
+
 ## NF-e — número oficial ausente (30/11)
 - [x] Exibir e pesquisar número oficial pela chave quando ausente; salvar o mesmo fallback no retorno da emissão e webhook, sem retransmissão.
 - [x] Preparar correção idempotente dos números ausentes nas autorizadas/canceladas, com espelho automático para VPS.

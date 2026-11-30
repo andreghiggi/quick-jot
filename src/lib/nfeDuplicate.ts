@@ -1,4 +1,5 @@
 import { nfeProductCode } from '../../supabase/functions/_shared/nfe-product-code';
+import { nfeProductTax } from './nfeProductTax';
 
 const digits = (value: unknown) => String(value ?? '').replace(/\D/g, '');
 const documentVariants = (doc: string) => [doc, doc.length === 14
@@ -10,8 +11,7 @@ export function refreshNfeItem(item: any, product: any, rule: any) {
   return {
     ...item, product_id: product.id, code: nfeProductCode(product), codigo: nfeProductCode(product), cProd: nfeProductCode(product), descricao: product.name,
     gtin: product.gtin || undefined, unidade: product.unit || '',
-    ncm: rule?.ncm || product.ncm || '', cfop: rule?.cfop || product.cfop || '',
-    cest: rule?.cest || product.cest || undefined, icms_origin: product.icms_origin ?? '',
+    ...nfeProductTax(product, rule), icms_origin: product.icms_origin ?? '',
     csosn: rule?.csosn || '', icms_aliquot: Number(rule?.icms_aliquot) || 0,
     cst_pis: rule?.pis_cst || '', cst_cofins: rule?.cofins_cst || '',
     aliquota_pis: Number(rule?.pis_aliquot) || 0, aliquota_cofins: Number(rule?.cofins_aliquot) || 0,

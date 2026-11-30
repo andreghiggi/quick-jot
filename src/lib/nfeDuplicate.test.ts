@@ -31,8 +31,14 @@ describe('duplicação atualizada da NF-e', () => {
   it('mantém quantidade original de 3', () => {
     expect(refreshNfeItem(item, product, rule).quantidade).toBe(3);
   });
-  it('atualiza produto e prioriza NCM da regra, inclusive alíquota zerada', () => {
-    expect(refreshNfeItem(item, product, rule)).toMatchObject({ descricao: 'Atual', code: 'NOVO', unidade: 'CX', ncm: '33333333', cfop: '6102', icms_aliquot: 0, aliquota_pis: 1.65, aliquota_cofins: 7.6, ipi_aliquot: 5 });
+  it('atualiza produto e prioriza NCM do cadastro, mantendo alíquotas da regra', () => {
+    expect(refreshNfeItem(item, product, rule)).toMatchObject({ descricao: 'Atual', code: 'NOVO', unidade: 'CX', ncm: '22222222', cfop: '6102', icms_aliquot: 0, aliquota_pis: 1.65, aliquota_cofins: 7.6, ipi_aliquot: 5 });
+  });
+  it('atualiza CEST e CFOP do produto na duplicação, não da regra nem da nota antiga', () => {
+    expect(refreshNfeItem(item, { ...product, cest: '0100100', cfop: '5101' }, { ...rule, cest: '0200200' })).toMatchObject({ cest: '0100100', cfop: '5101', quantidade: 3, valor_unitario: 19.9 });
+  });
+  it('recorre à regra na duplicação quando classificação do produto estiver vazia', () => {
+    expect(refreshNfeItem(item, { ...product, ncm: '', cfop: null, cest: ' ' }, { ...rule, cest: '0200200' })).toMatchObject({ ncm: '33333333', cfop: '6102', cest: '0200200' });
   });
   it('substitui também aliases antigos do código para não emitir cProd desatualizado', () => {
     const updated = refreshNfeItem({ ...item, codigo: 'VELHO', cProd: 'VELHO' }, product, rule);

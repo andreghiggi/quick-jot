@@ -27,6 +27,7 @@ import { nfeProductCode, withNfeProductCode } from '../../../supabase/functions/
 import { canEditNfe } from '../../../supabase/functions/_shared/nfe-record-actions';
 import { nfeStoredForm } from '@/lib/nfeStoredForm';
 import { refreshNfeDuplicate } from '@/lib/nfeDuplicate';
+import { nfeProductTax } from '@/lib/nfeProductTax';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type Item = {
@@ -350,14 +351,15 @@ export default function NFeEmissaoAvulsa() {
 
   async function addProduct(p: any) {
     const taxRule = await fetchTaxRule(p.tax_rule_id);
+    const classification = nfeProductTax(p, taxRule);
     if (!taxRule) toast.warning(`"${p.name}" não tem regra tributária associada. Revise os dados fiscais antes de transmitir.`);
     setItems(prev => [...prev, {
       product_id: p.id,
       code: nfeProductCode(p),
       descricao: p.name,
-      ncm: taxRule?.ncm || p.ncm || '00000000',
-      cfop: taxRule?.cfop || p.cfop || '5102',
-      cest: taxRule?.cest || p.cest || undefined,
+      ncm: classification.ncm || '00000000',
+      cfop: classification.cfop || '5102',
+      cest: classification.cest,
       gtin: p.gtin || undefined,
       unidade: p.unit || 'UN',
       quantidade: 1,
