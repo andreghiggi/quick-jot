@@ -160,3 +160,8 @@
 - [x] Título, descrição, cor do navegador e favicon florais no link de floricultura e nas empresas reconhecidas pelo módulo; logo e subtítulo centralizados reutilizados.
 - [x] Links floral e tradicional conferidos no navegador; 317 testes e build aprovados, sem publicação.
 - [ ] Conferir o botão no PDV de uma floricultura real — a sessão disponível é de revendedor e não abriu uma loja floral.
+
+## NF-e — duplicação atualizada e busca (30/11)
+- [ ] Duplicar no monitor e atualizar cadastros da mesma empresa, mantendo preços/quantidades e identidade fiscal nova.
+- [ ] Buscar cliente/CNPJ com normalização e consultar além das primeiras 200 notas nas duas listagens.
+- [ ] Testar regras e conferir fluxo sem transmissão fiscal; registrar limites da validação real.
