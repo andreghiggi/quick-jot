@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { loadNfeSearch } from '@/lib/nfeSearch';
 import { Link } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuthContext } from '@/contexts/AuthContext';
@@ -55,6 +56,13 @@ export default function NFeList() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const readVersion = useRef(0);
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchQuery(searchTerm.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   function showAction(note: NFe, action: 'excluir' | 'cancelar' | 'email' | 'correcao') {
     setText(action === 'email' ? note.destinatario?.email || '' : '');
@@ -124,25 +132,17 @@ export default function NFeList() {
   }
 
   async function load() {
+    const version = ++readVersion.current;
     if (!company?.id) { setItems([]); setLoading(false); return; }
     setLoading(true);
-    let query = supabase
-      .from('nfe_records')
-      .select('*')
-      .eq('company_id', company.id)
-      .not('status', 'in', '(rascunho_transmitido,excluida)')
-      .order('created_at', { ascending: false })
-      .limit(200);
-    if (statusFilter !== 'all') query = query.eq('status', statusFilter);
-    if (dateFrom) query = query.gte('created_at', `${dateFrom}T00:00:00`);
-    if (dateTo) query = query.lte('created_at', `${dateTo}T23:59:59`);
-    const { data, error } = await query;
-    if (error) toast.error('Não foi possível carregar as NF-e.');
-    setItems((data as any) || []);
-    setLoading(false);
+    try {
+      const data = await loadNfeSearch(supabase, company.id, { status: statusFilter, from: dateFrom, to: dateTo, excluded: '(rascunho_transmitido,excluida)' }, searchQuery);
+      if (version === readVersion.current) setItems(data);
+    } catch { if (version === readVersion.current) toast.error('Não foi possível carregar as NF-e.'); }
+    finally { if (version === readVersion.current) setLoading(false); }
   }
 
-  useEffect(() => { load(); }, [company?.id, statusFilter, dateFrom, dateTo]);
+  useEffect(() => { setItems([]); load(); return () => { readVersion.current += 1; }; }, [company?.id, statusFilter, dateFrom, dateTo, searchQuery]);
 
   return (
     <AppLayout>
@@ -168,6 +168,7 @@ export default function NFeList() {
 
         <Card>
           <CardContent className="pt-4 pb-3 flex flex-col sm:flex-row flex-wrap gap-3 border-b">
+            <Input aria-label="Buscar NF-e" placeholder="Buscar por cliente, CNPJ/CPF, número ou chave..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="w-full sm:flex-1 sm:min-w-[240px]" />
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Status" /></SelectTrigger>
               <SelectContent>
@@ -185,8 +186,8 @@ export default function NFeList() {
               <span className="text-sm text-muted-foreground">até</span>
               <Input type="date" aria-label="Até" value={dateTo} onChange={e => setDateTo(e.target.value)} className="w-full sm:w-auto" />
             </div>
-            {(statusFilter !== 'all' || dateFrom || dateTo) && (
-              <Button variant="ghost" size="sm" onClick={() => { setStatusFilter('all'); setDateFrom(''); setDateTo(''); }}>Limpar filtros</Button>
+            {(statusFilter !== 'all' || dateFrom || dateTo || searchTerm) && (
+              <Button variant="ghost" size="sm" onClick={() => { setStatusFilter('all'); setDateFrom(''); setDateTo(''); setSearchTerm(''); }}>Limpar filtros</Button>
             )}
           </CardContent>
           <CardContent className="p-0">

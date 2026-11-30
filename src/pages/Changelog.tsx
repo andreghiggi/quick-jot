@@ -15,6 +15,12 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    date: '30/11/2026',
+    version: '1.76.0-beta',
+    type: 'improvement',
+    description: 'NF-e: duplicação disponível também no Monitor, atualizando cadastro do cliente, produtos e regras tributárias da mesma loja, sem alterar preços unitários ou quantidades originais. Cadastros ausentes ou ambíguos exigem revisão. Busca por nome e CNPJ/CPF com ou sem formatação nas duas listagens, incluindo notas além das 200 mais recentes. Duplicar não emite nota nem reutiliza a identidade fiscal da original; NFC-e, caixa e TEF permanecem intocados.',
+  },
+  {
     date: '27/11/2026',
     version: '1.76.0-beta',
     type: 'fix',

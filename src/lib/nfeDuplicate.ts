@@ -8,7 +8,7 @@ const documentVariants = (doc: string) => [doc, doc.length === 14
 /** Only registration/tax fields change; negotiated price and quantity never do. */
 export function refreshNfeItem(item: any, product: any, rule: any) {
   return {
-    ...item, product_id: product.id, code: nfeProductCode(product), descricao: product.name,
+    ...item, product_id: product.id, code: nfeProductCode(product), codigo: nfeProductCode(product), cProd: nfeProductCode(product), descricao: product.name,
     gtin: product.gtin || undefined, unidade: product.unit || '',
     ncm: rule?.ncm || product.ncm || '', cfop: rule?.cfop || product.cfop || '',
     cest: rule?.cest || product.cest || undefined, icms_origin: product.icms_origin ?? '',

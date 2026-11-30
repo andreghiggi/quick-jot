@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { loadNfeSearch, matchesNfeSearch } from '@/lib/nfeSearch';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -64,45 +66,40 @@ export default function NFeMonitor() {
   const [refreshing, setRefreshing] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [selectedRecord, setSelectedRecord] = useState<NFeRecord | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const recordsRef = useRef<NFeRecord[]>([]);
+  const readVersion = useRef(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchQuery(searchTerm.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const loadRecords = useCallback(async () => {
-    if (!company?.id) return;
+    const version = ++readVersion.current;
+    if (!company?.id) { setRecords([]); recordsRef.current = []; setLoading(false); return; }
     try {
-      let query = supabase
-        .from('nfe_records')
-        .select('*')
-        .eq('company_id', company.id)
-        .not('status', 'in', '(rascunho,excluida)')
-        .order('created_at', { ascending: false })
-        .limit(200);
-
-      if (statusFilter !== 'all') {
-        query = query.eq('status', statusFilter);
-      }
-      if (dateFrom) query = query.gte('created_at', `${dateFrom}T00:00:00`);
-      if (dateTo) query = query.lte('created_at', `${dateTo}T23:59:59`);
-
-      const { data, error } = await query;
-      if (error) throw error;
-      const recs = (data as unknown as NFeRecord[]) || [];
+      const recs = await loadNfeSearch(supabase, company.id, { status: statusFilter, from: dateFrom, to: dateTo, excluded: '(rascunho,excluida)' }, searchQuery) as NFeRecord[];
+      if (version !== readVersion.current) return;
       setRecords(recs);
       recordsRef.current = recs;
     } catch (error) {
+      if (version !== readVersion.current) return;
       console.error('Erro ao carregar NF-e:', error);
       toast.error('Erro ao carregar registros');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (version === readVersion.current) { setLoading(false); setRefreshing(false); }
     }
-  }, [company?.id, statusFilter, dateFrom, dateTo]);
+  }, [company?.id, statusFilter, dateFrom, dateTo, searchQuery]);
 
   useEffect(() => {
+    setRecords([]); recordsRef.current = [];
     loadRecords();
+    return () => { readVersion.current += 1; };
   }, [loadRecords]);
 
   // Consulta automática das pendentes a cada 10s, pra sincronizar o status
@@ -255,17 +252,7 @@ export default function NFeMonitor() {
     }
   }
 
-  const filteredRecords = records.filter((r) => {
-    if (!searchTerm) return true;
-    const term = searchTerm.toLowerCase();
-    return (
-      r.external_id?.toLowerCase().includes(term) ||
-      r.numero?.toLowerCase().includes(term) ||
-      r.chave_acesso?.toLowerCase().includes(term) ||
-      r.protocolo?.toLowerCase().includes(term) ||
-      r.destinatario?.razao_social?.toLowerCase().includes(term)
-    );
-  });
+  const filteredRecords = records.filter(r => matchesNfeSearch(r, searchTerm));
 
   const stats = {
     total: records.length,
@@ -325,7 +312,8 @@ export default function NFeMonitor() {
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Buscar por ID, número, chave de acesso, destinatário..."
+                  placeholder="Buscar por cliente, CNPJ/CPF, número ou chave..."
+                  aria-label="Buscar NF-e"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-9"
@@ -443,6 +431,9 @@ export default function NFeMonitor() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="w-52">
+                                  {record.status === 'autorizada' && <DropdownMenuItem asChild>
+                                    <Link to={`/nfe/nova?duplicar=${record.id}`}><Copy className="h-4 w-4 mr-2" />Duplicar NF-e</Link>
+                                  </DropdownMenuItem>}
                                   <DropdownMenuItem onClick={() => handlePrintDanfe(record)} disabled={record.status !== 'autorizada'}>
                                     <Printer className="h-4 w-4 mr-2" /> Imprimir DANFE
                                   </DropdownMenuItem>

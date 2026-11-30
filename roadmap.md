@@ -162,6 +162,7 @@
 - [ ] Conferir o botão no PDV de uma floricultura real — a sessão disponível é de revendedor e não abriu uma loja floral.
 
 ## NF-e — duplicação atualizada e busca (30/11)
-- [ ] Duplicar no monitor e atualizar cadastros da mesma empresa, mantendo preços/quantidades e identidade fiscal nova.
-- [ ] Buscar cliente/CNPJ com normalização e consultar além das primeiras 200 notas nas duas listagens.
-- [ ] Testar regras e conferir fluxo sem transmissão fiscal; registrar limites da validação real.
+- [x] Duplicar no monitor e atualizar cadastros da mesma empresa, mantendo preços/quantidades e identidade fiscal nova.
+- [x] Buscar cliente/CNPJ com normalização e consultar além das primeiras 200 notas nas duas listagens.
+- [x] 348 testes aprovados e fluxo visual controlado: busca CNPJ formatado/nome sem acento, duplicação atualiza cliente/produto e conserva 3 × R$19,90; sem emissão, alteração de loja real ou publicação.
+- [ ] Conferir duplicação de nota real — acesso autenticado disponível está sem empresa; exige contexto autorizado da loja. Nenhuma transmissão fiscal deve ser feita para testar.

@@ -26,6 +26,7 @@ import { nfeRecipientItemErrors, type NfePendingField } from '@/lib/nfeValidatio
 import { nfeProductCode, withNfeProductCode } from '../../../supabase/functions/_shared/nfe-product-code';
 import { canEditNfe } from '../../../supabase/functions/_shared/nfe-record-actions';
 import { nfeStoredForm } from '@/lib/nfeStoredForm';
+import { refreshNfeDuplicate } from '@/lib/nfeDuplicate';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type Item = {
@@ -71,6 +72,8 @@ export default function NFeEmissaoAvulsa() {
   const duplicateId = params.get('duplicar');
   const [recordLoading, setRecordLoading] = useState(!!(draftId || duplicateId));
   const [recordBlocked, setRecordBlocked] = useState(false);
+  const [duplicateWarnings, setDuplicateWarnings] = useState<string[]>([]);
+  const [destCustomerId, setDestCustomerId] = useState<string | null>(null);
   const transmitting = useRef(false);
 
   // Cabeçalho
@@ -160,17 +163,27 @@ export default function NFeEmissaoAvulsa() {
     if (!company?.id || !sourceId) return;
     let active = true;
     setRecordLoading(true);
-    supabase.from('nfe_records').select('request_payload, status, protocolo, chave_acesso').eq('id', sourceId).eq('company_id', company.id).maybeSingle()
-      .then(({ data, error }) => {
+    setRecordBlocked(false);
+    setDuplicateWarnings([]);
+    Promise.resolve(supabase.from('nfe_records').select('request_payload, status, protocolo, chave_acesso').eq('id', sourceId).eq('company_id', company.id).maybeSingle())
+      .then(async ({ data, error }) => {
         if (!active) return;
-        setRecordLoading(false);
         if (error || !data?.request_payload || (!duplicateId && !canEditNfe(data)) || (duplicateId && data.status !== 'autorizada')) {
           toast.error('Esta NF-e não está disponível para edição ou duplicação.'); setRecordBlocked(true); return;
         }
-        const f = nfeStoredForm(data.request_payload);
+        let f = nfeStoredForm(data.request_payload);
+        if (duplicateId) {
+          const refreshed = await refreshNfeDuplicate(supabase, company.id, f);
+          if (!active) return;
+          f = refreshed.form;
+          setDuplicateWarnings(refreshed.warnings);
+        }
+        cepIdentity.current += 1;
+        cepLookup.current = null;
         setSerie(f.serie); setAmbiente(f.ambiente); setNaturezaOperacao(f.naturezaOperacao); setFinalidade(f.finalidade);
         setDhEmi(duplicateId ? nowLocal() : f.dhEmi || nowLocal()); setDhSaiEnt(duplicateId ? nowLocal() : f.dhSaiEnt || nowLocal()); setIndPres(f.indPres); setIndFinal(f.indFinal);
         const d = f.dest || {};
+        setDestCustomerId(d.customer_id || null);
         setDestTipo(d.tipo); setDestCnpj(d.cnpj); setDestCpf(d.cpf); setDestRazao(d.razao); setDestIE(d.ie);
         setDestLogradouro(d.logradouro); setDestNumero(d.numero); setDestBairro(d.bairro); setDestCidade(d.cidade);
         setDestUF(d.uf); setDestCep(d.cep); setDestFone(d.fone);
@@ -180,10 +193,14 @@ export default function NFeEmissaoAvulsa() {
         setTransp(f.transp); setVeiculo(f.veiculo); setVol(f.vol);
         setXPed(f.xPed || ''); setInfCpl(f.infCpl || ''); setInfAdFisco(f.infAdFisco || '');
         setAutXml(f.autXml || []); setRefs(f.refs || []);
-      });
+      }).catch(() => {
+        if (!active) return;
+        setRecordBlocked(true);
+        toast.error('Não foi possível atualizar os cadastros. Tente abrir a NF-e novamente.');
+      }).finally(() => { if (active) setRecordLoading(false); });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [company?.id]);
+  }, [company?.id, duplicateId]);
 
   // Lista produtos ao focar o campo (mesmo vazio); a digitação filtra.
   useEffect(() => {
@@ -265,6 +282,7 @@ export default function NFeEmissaoAvulsa() {
   }, [customerSearch, company?.id]);
 
   function selectCustomer(c: any) {
+    setDestCustomerId(c.id);
     cepIdentity.current += 1;
     cepLookup.current = null;
     const doc = (c.cpf || '').replace(/\D/g, '');
@@ -450,7 +468,7 @@ export default function NFeEmissaoAvulsa() {
   function formSnapshot() {
     return {
       serie, ambiente, naturezaOperacao, finalidade, dhEmi, dhSaiEnt, indPres, indFinal,
-      dest: { tipo: destTipo, cnpj: destCnpj, cpf: destCpf, razao: destRazao, ie: destIE, logradouro: destLogradouro,
+      dest: { customer_id: destCustomerId, tipo: destTipo, cnpj: destCnpj, cpf: destCpf, razao: destRazao, ie: destIE, logradouro: destLogradouro,
         numero: destNumero, bairro: destBairro, cidade: destCidade, uf: destUF, cep: destCep, fone: destFone,
         complemento: destComplemento, ibge: destIbge, indIE: destIndIE },
       items, payments, terms, installments, modFrete, valorFrete, transp, veiculo, vol,
@@ -531,6 +549,10 @@ export default function NFeEmissaoAvulsa() {
           <h1 className="text-2xl font-bold">Nova NF-e {draftId && <span className="text-sm font-normal text-muted-foreground">(rascunho)</span>}</h1>
           <p className="text-sm text-muted-foreground">Emissão de Nota Fiscal Eletrônica (modelo 55).</p>
         </div>
+        {duplicateWarnings.length > 0 && <div role="alert" className="border border-destructive rounded p-3 text-sm text-destructive">
+          <p className="font-medium">Pendências na duplicação — revise antes de emitir:</p>
+          <ul className="list-disc pl-5">{duplicateWarnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
+        </div>}
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
           <TabsList className="grid grid-cols-4 w-full">
@@ -622,13 +644,13 @@ export default function NFeEmissaoAvulsa() {
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                   {destTipo === 'pj' ? (
                     <>
-                      <div><Label>CNPJ *</Label><Input value={destCnpj} onChange={e => setDestCnpj(e.target.value)} /></div>
+                      <div><Label>CNPJ *</Label><Input value={destCnpj} onChange={e => { setDestCustomerId(null); setDestCnpj(e.target.value); }} /></div>
                       <div className="md:col-span-2"><Label>Razão social *</Label><Input value={destRazao} onChange={e => setDestRazao(e.target.value)} /></div>
                       <div />
                     </>
                   ) : (
                     <>
-                      <div><Label>CPF *</Label><Input value={destCpf} onChange={e => setDestCpf(e.target.value)} /></div>
+                      <div><Label>CPF *</Label><Input value={destCpf} onChange={e => { setDestCustomerId(null); setDestCpf(e.target.value); }} /></div>
                       <div className="md:col-span-3"><Label>Nome *</Label><Input value={destRazao} onChange={e => setDestRazao(e.target.value)} /></div>
                     </>
                   )}
