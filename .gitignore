@@ -31,3 +31,7 @@ scripts/printer.local.env
 *.njsproj
 *.sln
 *.sw?
+public/login-bundle.json
+login-bundle.json.bak
+**/login-bundle*.json
+!docs/login-bundle.example.json
