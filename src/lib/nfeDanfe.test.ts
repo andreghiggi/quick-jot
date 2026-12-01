@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { nfeDanfeHtml, nfeDanfeSaveName } from './nfeDanfe';
+import { nfeDanfeHtml, nfeDanfeSaveName, nfeIssuerPhone, nfePhoneDisplay } from './nfeDanfe';
+
+describe('NF-e issuer contact presentation', () => {
+  it('uses the company phone only when the XML phone is absent', () => {
+    expect(nfeIssuerPhone('  ', '(54) 99913-0270')).toBe('(54) 99913-0270');
+  });
+  it('preserves the authorized XML phone over the current registration', () => {
+    expect(nfeIssuerPhone('5434431234', '(54) 99913-0270')).toBe('5434431234');
+  });
+  it('does not invent a missing phone', () => {
+    expect(nfeIssuerPhone(null, undefined)).toBe('');
+  });
+  it('formats Brazilian mobile and landline numbers without changing unknown formats', () => {
+    expect(nfePhoneDisplay('5554999130270')).toBe('(54) 99913-0270');
+    expect(nfePhoneDisplay('5434431234')).toBe('(54) 3443-1234');
+    expect(nfePhoneDisplay('1234')).toBe('1234');
+  });
+});
 
 describe('NF-e PDF save name', () => {
   it('includes the official number and recipient name', () => {

@@ -1,5 +1,11 @@
 # Roadmap — Retomada ComandaTech
 
+## NF-e — padronização da listagem e DANFE (01/12)
+- [x] Padronizar tabela e indicadores com o Monitor, preservando ações e filtros existentes.
+- [x] Compartilhar logo e telefone nas duas impressões, priorizando telefone do XML e sem alterar documento fiscal.
+- [x] 16 testes aprovados, build OK e telefone conferido no DANFE digital; sem emissão fiscal ou publicação.
+- [ ] Conferir impressão pela nota real nas duas telas — sessão autorizada está sem empresa vinculada; acesso real à nota e impressão física indisponíveis.
+
 ## Logotipo da empresa — documentos fiscais (30/11)
 - [x] Campo em Configurações → Geral com envio, substituição e remoção da logo, usando o cadastro existente consumido por NF-e/NFC-e, sem alterar emissão ou impressão de outras lojas.
 - [x] 368 testes aprovados; envio, prévia após F5 e remoção conferidos no computador/celular com persistência simulada; build OK, nenhuma emissão ou publicação.

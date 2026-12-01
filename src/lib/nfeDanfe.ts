@@ -18,6 +18,20 @@ export const nfeLogoSrc = (v: unknown) => {
   return /^(https?:\/\/|data:image\/)/i.test(url) ? url : '';
 };
 
+/** Presentation only: the authorized XML phone always has precedence. */
+export function nfeIssuerPhone(xmlPhone: unknown, companyPhone?: unknown): string {
+  return String(xmlPhone ?? '').trim() || String(companyPhone ?? '').trim();
+}
+
+export function nfePhoneDisplay(value: unknown): string {
+  const raw = String(value ?? '').trim();
+  let digits = raw.replace(/\D/g, '');
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith('55')) digits = digits.slice(2);
+  if (digits.length === 11) return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+  if (digits.length === 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  return raw;
+}
+
 /** Suggested PDF name only; never assigns or changes the fiscal number. */
 export function nfeDanfeSaveName(numero: unknown, cliente: unknown): string {
   const clean = (value: unknown) => String(value ?? '').replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
@@ -49,6 +63,7 @@ export function nfeDanfeHtml(company: any, p: any, preview = true): string {
   // The XML carries no image: the logo is presentation only and never changes fiscal data.
   const logo = logoSrc ? `<img class="nf55-logo" src="${esc(logoSrc)}" alt="Logo do emitente" onerror="this.remove()">` : '';
   const addr = [company.address_street, company.address_number, company.address_complement].filter(Boolean).join(', ');
+  const issuerPhone = nfePhoneDisplay(company.phone);
   const cols = ['CÓDIGO PRODUTO', 'DESCRIÇÃO DO PRODUTO / SERVIÇO', 'NCM/SH', 'O/CSOSN', 'CFOP', 'UN', 'QUANT', 'VALOR UNIT', 'VALOR TOTAL', 'VALOR DESC', 'B.CÁLC ICMS', 'VALOR ICMS', 'VALOR IPI', 'ALÍQ. ICMS', 'ALÍQ. IPI'];
   const widths = [9, 25, 6, 4.5, 4.5, 3, 7, 7, 7, 5, 6, 5.5, 5, 3, 3];
   const taxFields = [
@@ -62,7 +77,7 @@ export function nfeDanfeHtml(company: any, p: any, preview = true): string {
   return `<article class="nf55-sheet" data-save-name="${esc(nfeDanfeSaveName(preview ? '' : p.numero, d.razao_social))}">
   ${preview ? '<div class="nf55-banner">PRÉ-VISUALIZAÇÃO — SEM VALOR FISCAL</div><div class="nf55-watermark">PRÉ-VISUALIZAÇÃO</div>' : ''}
   <div class="nf55-receipt">${row(`<div>${cell('', `RECEBEMOS DE ${company.razao_social || company.name || ''} OS PRODUTOS E/OU SERVIÇOS CONSTANTES DA NOTA FISCAL ELETRÔNICA INDICADA ABAIXO. EMISSÃO: ${date(p.data_emissao)} VALOR TOTAL: R$ ${number(p.valor_total)} DESTINATÁRIO: ${d.razao_social || ''}`)}${row(cell('DATA DE RECEBIMENTO', '') + cell('IDENTIFICAÇÃO E ASSINATURA DO RECEBEDOR', ''), '1fr 4fr')}</div><div class="nf55-cell nf55-center"><b>NF-e</b><br><b>Nº. ${esc(nfNumber)}<br>Série ${esc(serie)}</b></div>`, '4fr 1fr')}</div>
-  ${row(`<div class="nf55-cell nf55-issuer"><i>IDENTIFICAÇÃO DO EMITENTE</i>${logo}<strong>${esc(company.razao_social || company.name)}</strong><div>${esc(addr)}</div><div>${esc(company.address_neighborhood)} - ${esc(formatCep(company.address_cep || ''))}</div><div>${esc(company.address_city)} - ${esc(company.address_state)} Fone/Fax: ${esc(company.phone)}</div></div>
+  ${row(`<div class="nf55-cell nf55-issuer"><i>IDENTIFICAÇÃO DO EMITENTE</i>${logo}<strong>${esc(company.razao_social || company.name)}</strong><div>${esc(addr)}</div><div>${esc(company.address_neighborhood)} - ${esc(formatCep(company.address_cep || ''))}</div><div>${esc(company.address_city)} - ${esc(company.address_state)}${issuerPhone ? ` Telefone: ${esc(issuerPhone)}` : ''}</div></div>
   <div class="nf55-cell nf55-center"><h1>DANFE</h1><div>Documento Auxiliar da Nota<br>Fiscal Eletrônica</div><div class="nf55-operation">0 - ENTRADA<br>1 - SAÍDA <b>${esc(p.tipo_operacao || '1')}</b></div><strong>Nº. ${esc(nfNumber)}<br>Série ${esc(serie)}</strong><div>Folha 1/1</div></div>
   <div>${cell('', barcode ? '' : preview ? 'Chave gerada após transmissão' : '', 'nf55-barcode') .replace('<div class="nf55-value"></div>', `<div class="nf55-value">${barcode}</div>`)}${cell('CHAVE DE ACESSO', key.replace(/(.{4})/g, '$1 ').trim(), 'nf55-key')}<div class="nf55-cell nf55-center">Consulta de autenticidade no portal nacional da NF-e<br>www.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora</div></div>`, '41% 17% 42%')}
   ${row(cell('NATUREZA DA OPERAÇÃO', p.natureza_operacao) + cell('PROTOCOLO DE AUTORIZAÇÃO DE USO', preview ? '' : [p.protocolo, p.data_autorizacao ? `${date(p.data_autorizacao)} ${date(p.data_autorizacao, true)}` : ''].filter(Boolean).join(' - ')), '58% 42%')}
@@ -70,7 +85,7 @@ export function nfeDanfeHtml(company: any, p: any, preview = true): string {
   ${title('DESTINATÁRIO / REMETENTE')}
   ${row(cell('NOME / RAZÃO SOCIAL', d.razao_social) + cell('CNPJ / CPF', formatCpfCnpj(d.cnpj || d.cpf || '')) + cell('DATA DA EMISSÃO', date(p.data_emissao)), '61% 23% 16%')}
   ${row(cell('ENDEREÇO', [e.logradouro, e.numero, e.complemento].filter(Boolean).join(', ')) + cell('BAIRRO / DISTRITO', e.bairro) + cell('CEP', formatCep(e.cep || '')) + cell('DATA DA SAÍDA/ENTRADA', date(p.data_saida_entrada)), '47% 21% 16% 16%')}
-  ${row(cell('MUNICÍPIO', e.municipio) + cell('UF', e.uf) + cell('FONE / FAX', d.telefone) + cell('INSCRIÇÃO ESTADUAL', d.inscricao_estadual || (d.indIEDest === '2' ? 'ISENTO' : '')) + cell('HORA DA SAÍDA/ENTRADA', date(p.data_saida_entrada, true)), '47% 4% 16% 17% 16%')}
+  ${row(cell('MUNICÍPIO', e.municipio) + cell('UF', e.uf) + cell(d.telefone ? 'TELEFONE' : '', nfePhoneDisplay(d.telefone)) + cell('INSCRIÇÃO ESTADUAL', d.inscricao_estadual || (d.indIEDest === '2' ? 'ISENTO' : '')) + cell('HORA DA SAÍDA/ENTRADA', date(p.data_saida_entrada, true)), '47% 4% 16% 17% 16%')}
   ${title('FATURA / DUPLICATA')}<div class="nf55-installments">${(p.cobranca?.duplicatas || []).map((i: any) => cell('Num. ' + i.numero, `Venc. ${date(i.vencimento + 'T12:00:00-03:00')} — R$ ${number(i.valor)}`)).join('') || cell('', '')}</div>
   ${title('CÁLCULO DO IMPOSTO')}${row(taxFields.map(([l, v]) => cell(String(l), taxValue(v), 'nf55-right')).join(''), 'repeat(8,minmax(0,1fr))')}
   ${title('TRANSPORTADOR / VOLUMES TRANSPORTADOS')}
@@ -86,7 +101,7 @@ export function nfeDanfeHtml(company: any, p: any, preview = true): string {
 }
 
 /** Maps authorized XML only; never changes persisted records or fiscal data. */
-export function nfeDanfeFromXml(xml: string, logoUrl?: string | null): string {
+export function nfeDanfeFromXml(xml: string, logoUrl?: string | null, companyPhone?: string | null): string {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   if (doc.querySelector('parsererror') || !doc.querySelector('infNFe') || doc.querySelector('ide > mod')?.textContent !== '55') throw new Error('XML de NF-e modelo 55 inválido.');
   const q = (root: ParentNode | null, tag: string) => root?.querySelector(tag)?.textContent?.trim() || '';
@@ -95,7 +110,7 @@ export function nfeDanfeFromXml(xml: string, logoUrl?: string | null): string {
   const tt = doc.querySelector('transp'), tr = tt?.querySelector('transporta') || null, ve = tt?.querySelector('veicTransp') || null, vol = tt?.querySelector('vol') || null;
   const totals: Record<string, string> = {};
   doc.querySelector('ICMSTot')?.childNodes.forEach(n => { if (n.nodeType === 1) totals[n.nodeName] = n.textContent || ''; });
-  return nfeDanfeHtml({ logo_url: logoUrl, razao_social: q(emit, 'xNome'), cnpj: q(emit, 'CNPJ'), inscricao_estadual: q(emit, 'IE'), inscricao_municipal: q(emit, 'IM'), ie_substituto: q(emit, 'IEST'), address_street: q(ee, 'xLgr'), address_number: q(ee, 'nro'), address_complement: q(ee, 'xCpl'), address_neighborhood: q(ee, 'xBairro'), address_city: q(ee, 'xMun'), address_state: q(ee, 'UF'), address_cep: q(ee, 'CEP'), phone: q(ee, 'fone') }, {
+  return nfeDanfeHtml({ logo_url: logoUrl, razao_social: q(emit, 'xNome'), cnpj: q(emit, 'CNPJ'), inscricao_estadual: q(emit, 'IE'), inscricao_municipal: q(emit, 'IM'), ie_substituto: q(emit, 'IEST'), address_street: q(ee, 'xLgr'), address_number: q(ee, 'nro'), address_complement: q(ee, 'xCpl'), address_neighborhood: q(ee, 'xBairro'), address_city: q(ee, 'xMun'), address_state: q(ee, 'UF'), address_cep: q(ee, 'CEP'), phone: nfeIssuerPhone(q(ee, 'fone'), companyPhone) }, {
     numero: q(ide, 'nNF'), serie: q(ide, 'serie'), chave_acesso: doc.querySelector('infNFe')?.getAttribute('Id')?.replace(/^NFe/, ''), protocolo: q(doc.querySelector('infProt'), 'nProt'), data_autorizacao: q(doc.querySelector('infProt'), 'dhRecbto'), tipo_operacao: q(ide, 'tpNF'), natureza_operacao: q(ide, 'natOp'), data_emissao: q(ide, 'dhEmi'), data_saida_entrada: q(ide, 'dhSaiEnt'), totais: totals, valor_total: totals.vNF, valor_frete: totals.vFrete,
     destinatario: { razao_social: q(dest, 'xNome'), cnpj: q(dest, 'CNPJ'), cpf: q(dest, 'CPF'), inscricao_estadual: q(dest, 'IE'), telefone: q(de, 'fone'), endereco: { logradouro: q(de, 'xLgr'), numero: q(de, 'nro'), complemento: q(de, 'xCpl'), bairro: q(de, 'xBairro'), municipio: q(de, 'xMun'), uf: q(de, 'UF'), cep: q(de, 'CEP') } },
     transporte: { modalidade_frete: q(tt, 'modFrete'), transportadora: { razao_social: q(tr, 'xNome'), documento: q(tr, 'CNPJ') || q(tr, 'CPF'), endereco: q(tr, 'xEnder'), municipio: q(tr, 'xMun'), uf: q(tr, 'UF'), ie: q(tr, 'IE') }, veiculo: { placa: q(ve, 'placa'), uf: q(ve, 'UF'), rntc: q(ve, 'RNTC') }, volumes: [{ quantidade: q(vol, 'qVol'), especie: q(vol, 'esp'), marca: q(vol, 'marca'), numeracao: q(vol, 'nVol'), peso_bruto: q(vol, 'pesoB'), peso_liquido: q(vol, 'pesoL') }] },

@@ -7,6 +7,7 @@ import { useAuthContext } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { NFeEnvironmentBadge, NFeStatusBadge } from '@/components/nfe/NFeBadges';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -223,7 +224,7 @@ export default function NFeMonitor() {
     setActionLoading(record.id);
     try {
       const xml = await baixarXmlNFe(company.id, record.nfe_id);
-      openNfeDanfe(nfeDanfeFromXml(xml));
+      openNfeDanfe(nfeDanfeFromXml(xml, (company as any).logo_url, company.phone), true);
     } catch (e: any) {
       toast.error(e.message || 'Erro ao imprimir DANFE');
     } finally {
@@ -379,8 +380,6 @@ export default function NFeMonitor() {
                   </TableHeader>
                   <TableBody>
                     {filteredRecords.map((record) => {
-                      const statusCfg = STATUS_CONFIG[record.status] || STATUS_CONFIG.pendente;
-                      const StatusIcon = statusCfg.icon;
                       const isLoading = actionLoading === record.id;
 
                       return (
@@ -390,10 +389,7 @@ export default function NFeMonitor() {
                             {record.destinatario?.razao_social || record.destinatario?.cnpj || record.destinatario?.cpf || '—'}
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className={`gap-1 ${statusCfg.className}`}>
-                              <StatusIcon className="w-3 h-3" />
-                              {statusCfg.label}
-                            </Badge>
+                            <NFeStatusBadge status={record.status} />
                             {(record.cce_history?.length ?? 0) > 0 && (
                               <Badge variant="outline" className="ml-1 text-[10px]" title="Tem carta de correção">
                                 CC-e {record.cce_history!.length}
@@ -401,9 +397,7 @@ export default function NFeMonitor() {
                             )}
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="text-xs">
-                              {record.ambiente === 'producao' ? 'Produção' : 'Homologação'}
-                            </Badge>
+                            <NFeEnvironmentBadge environment={record.ambiente} />
                           </TableCell>
                           <TableCell className="text-right font-medium">
                             R$ {Number(record.valor_total).toFixed(2)}

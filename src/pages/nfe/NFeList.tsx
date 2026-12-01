@@ -6,7 +6,8 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { NFeEnvironmentBadge, NFeStatusBadge } from '@/components/nfe/NFeBadges';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Card, CardContent } from '@/components/ui/card';
 import { Loader2, Plus, RefreshCw, FileText, MoreHorizontal, Pencil, Trash2, Mail, Copy, MessageSquare, XCircle, Printer, Download } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -34,15 +35,6 @@ type NFe = {
   motivo_rejeicao: string | null;
   created_at: string;
   cce_history: Array<{ sequencia: number; correcao: string; created_at: string }> | null;
-};
-
-const statusVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning'> = {
-  autorizada: 'success',
-  pendente: 'warning',
-  rejeitada: 'destructive',
-  denegada: 'destructive',
-  cancelada: 'outline',
-  rascunho: 'secondary',
 };
 
 export default function NFeList() {
@@ -103,8 +95,9 @@ export default function NFeList() {
   }
 
   async function fetchXml(note: NFe): Promise<string> {
+    if (!company?.id) throw new Error('Empresa não disponível.');
     const { data, error } = await supabase.functions.invoke('nfe-proxy', {
-      body: { action: 'xml', companyId: company!.id, nfeId: note.nfe_id, recordId: note.id },
+      body: { action: 'xml', companyId: company.id, nfeId: note.nfe_id, recordId: note.id },
     });
     if (error) throw error;
     const xml = nfeXmlFromResponse(data);
@@ -116,7 +109,7 @@ export default function NFeList() {
     if (!company?.id || !note.nfe_id || opening) return;
     setOpening(note.id);
     try {
-      openNfeDanfe(nfeDanfeFromXml(await fetchXml(note), (company as any).logo_url), true);
+      openNfeDanfe(nfeDanfeFromXml(await fetchXml(note), (company as any).logo_url, company.phone), true);
     } catch (error) { toast.error(await readNfeInvokeError(error)); }
     finally { setOpening(null); }
   }
@@ -202,31 +195,27 @@ export default function NFeList() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/50">
-                    <tr className="text-left">
-                      <th className="px-3 py-2">Nº</th>
-                      <th className="px-3 py-2">Série</th>
-                      <th className="px-3 py-2">Destinatário</th>
-                      <th className="px-3 py-2">Valor</th>
-                      <th className="px-3 py-2">Ambiente</th>
-                      <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2">Emitida em</th>
-                      <th className="px-3 py-2">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Número</TableHead>
+                      <TableHead>Destinatário</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Ambiente</TableHead>
+                      <TableHead className="text-right">Valor</TableHead>
+                      <TableHead>Emitida em</TableHead>
+                      <TableHead>Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {items.map((n) => (
-                      <tr key={n.id} className="border-t hover:bg-muted/30">
-                        <td className="px-3 py-2 font-mono">{resolveNfeNumber(n) || '—'}</td>
-                        <td className="px-3 py-2">{n.serie || '—'}</td>
-                        <td className="px-3 py-2">
+                      <TableRow key={n.id}>
+                        <TableCell className="font-mono">{resolveNfeNumber(n) || '—'}/{n.serie || '—'}</TableCell>
+                        <TableCell className="max-w-[200px] truncate" title={n.destinatario?.razao_social || n.destinatario?.nome}>
                           {n.destinatario?.razao_social || n.destinatario?.nome || n.destinatario?.cnpj || '—'}
-                        </td>
-                        <td className="px-3 py-2">R$ {Number(n.valor_total).toFixed(2).replace('.', ',')}</td>
-                        <td className="px-3 py-2 text-xs uppercase">{n.ambiente || '—'}</td>
-                        <td className="px-3 py-2">
-                          <Badge variant={statusVariant[n.status] || 'secondary'}>{n.status}</Badge>
+                        </TableCell>
+                        <TableCell>
+                          <NFeStatusBadge status={n.status} />
                           {n.status === 'rascunho' && (
                             <Link to={`/nfe/nova?rascunho=${n.id}`} className="ml-2 text-xs text-primary underline">Continuar</Link>
                           )}
@@ -235,9 +224,11 @@ export default function NFeList() {
                               {n.motivo_rejeicao}
                             </div>
                           )}
-                        </td>
-                        <td className="px-3 py-2 text-xs">{new Date(n.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</td>
-                        <td className="px-3 py-2">
+                        </TableCell>
+                        <TableCell><NFeEnvironmentBadge environment={n.ambiente} /></TableCell>
+                        <TableCell className="text-right font-medium">R$ {Number(n.valor_total).toFixed(2).replace('.', ',')}</TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{new Date(n.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}</TableCell>
+                        <TableCell>
                           <div className="flex items-center gap-1">
                             {canEditNfe(n) && <Button asChild variant="ghost" size="icon" title="Editar e retransmitir" aria-label="Editar e retransmitir"><Link to={`/nfe/nova?editar=${n.id}`}><Pencil className="w-4 h-4" /></Link></Button>}
                             {canDeleteNfe(n) && <Button variant="ghost" size="icon" title="Excluir" aria-label="Excluir" onClick={() => showAction(n, 'excluir')}><Trash2 className="w-4 h-4 text-destructive" /></Button>}
@@ -253,11 +244,11 @@ export default function NFeList() {
                               </DropdownMenuContent>
                             </DropdownMenu>}
                           </div>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
           </CardContent>
@@ -276,7 +267,7 @@ export default function NFeList() {
           {dialog?.action === 'email' && <Input aria-label="E-mail do destinatário" type="email" value={text} onChange={e => setText(e.target.value)} />}
           {dialog?.action === 'correcao' && (dialog.note.cce_history?.length ?? 0) > 0 && (
             <div className="text-xs text-muted-foreground space-y-1 max-h-32 overflow-y-auto border rounded p-2">
-              {dialog.note.cce_history!.map((h) => (
+              {(dialog.note.cce_history || []).map((h) => (
                 <div key={h.sequencia}><b>Sequência {h.sequencia}</b> ({new Date(h.created_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}): {h.correcao}</div>
               ))}
             </div>
