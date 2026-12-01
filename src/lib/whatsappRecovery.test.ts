@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { extractMessageText, isGreeting, isLoggedOut, isStaleMessage, resolveSenderPhone, REPLY_COOLDOWN_MS } from '../../supabase/functions/_shared/whatsapp-message';
-import { restartAndVerify, recoverInstance, restoreConfiguration, type EvolutionRequest } from '../../supabase/functions/_shared/whatsapp-recovery';
+import { restartAndVerify, recoverInstance, restoreConfiguration, probeSocket, probeDue, staleRestartDecision, recoverStaleInstance, type EvolutionRequest } from '../../supabase/functions/_shared/whatsapp-recovery';
 
 const name = 'ct-fixture';
 const company = '00000000-0000-0000-0000-000000000001';
@@ -176,5 +176,74 @@ describe('saudações curtas', () => {
   it('não dispara em frases comuns', () => {
     expect(isGreeting('2x frango')).toBe(false);
     expect(isGreeting('diamante')).toBe(false);
+  });
+});
+
+
+describe('stale socket ("open" but silent) recovery', () => {
+  const timeout = () => Object.assign(new Error('The operation timed out.'), { name: 'TimeoutError' });
+  const T = Date.parse('2026-12-01T01:00:00Z');
+  const iso = (msAgo: number) => new Date(T - msAgo).toISOString();
+  const base = { failures: 2, failedSince: iso(2 * 60000), lastRestartAt: null, lastOutboundAt: null, unresponsiveInRun: 1, control: 'none' as const, now: T };
+
+  it('probes the live socket with a read-only query of the session itself', async () => {
+    const call = vi.fn(async () => ({ isBusiness: true }));
+    expect(await probeSocket(call, name)).toBe('alive');
+    expect(call).toHaveBeenCalledWith(`/chat/fetchBusinessProfile/${name}`, 'POST', {}, 10000);
+  });
+  it('only an unanswered request counts as a stuck socket', async () => {
+    expect(await probeSocket(async () => { throw timeout(); }, name)).toBe('unresponsive');
+    expect(await probeSocket(async () => { throw new Error('Evolution HTTP 500'); }, name)).toBe('unknown');
+    expect(await probeSocket(async () => { throw new TypeError('fetch failed'); }, name)).toBe('unknown');
+  });
+  it('probes healthy sessions every 5 minutes and re-checks a suspect one after 2 minutes', () => {
+    expect(probeDue({ probe_last_at: null }, T)).toBe(true);
+    expect(probeDue({ probe_failures: 0, probe_last_at: iso(5 * 60000 - 1) }, T)).toBe(false);
+    expect(probeDue({ probe_failures: 0, probe_last_at: iso(5 * 60000) }, T)).toBe(true);
+    expect(probeDue({ probe_failures: 1, probe_last_at: iso(2 * 60000 - 1) }, T)).toBe(false);
+    expect(probeDue({ probe_failures: 1, probe_last_at: iso(2 * 60000) }, T)).toBe(true);
+  });
+  it('restarts only after two silent probes at least 2 minutes apart', () => {
+    expect(staleRestartDecision({ ...base, failures: 1 })).toBe('confirming');
+    expect(staleRestartDecision({ ...base, failedSince: iso(2 * 60000 - 1) })).toBe('confirming');
+    expect(staleRestartDecision(base)).toBe('restart');
+  });
+  it('never restarts the same session twice within 4 hours', () => {
+    expect(staleRestartDecision({ ...base, lastRestartAt: iso(4 * 3600000 - 1) })).toBe('cooldown');
+    expect(staleRestartDecision({ ...base, lastRestartAt: iso(4 * 3600000) })).toBe('restart');
+  });
+  it('waits while a message went out in the last 90 seconds', () => {
+    expect(staleRestartDecision({ ...base, lastOutboundAt: iso(89999) })).toBe('busy');
+    expect(staleRestartDecision({ ...base, lastOutboundAt: iso(90000) })).toBe('restart');
+  });
+  it('restarts nothing when the provider or WhatsApp is slow for everyone', () => {
+    expect(staleRestartDecision({ ...base, unresponsiveInRun: 2 })).toBe('provider_issue');
+    expect(staleRestartDecision({ ...base, control: 'unresponsive' })).toBe('provider_issue');
+    expect(staleRestartDecision({ ...base, control: 'unknown' })).toBe('provider_issue');
+    expect(staleRestartDecision({ ...base, control: 'alive' })).toBe('restart');
+  });
+  it('a refused database claim never touches the provider', async () => {
+    const db = database(null); const call = vi.fn(async () => ({}));
+    expect((await recoverStaleInstance(db, call, name, company, webhook)).skipped).toBe(true);
+    expect(db.rpc).toHaveBeenCalledWith('whatsapp_claim_stale_restart', { _name: name, _company: company });
+    expect(call).not.toHaveBeenCalled();
+  });
+  it('soft-restarts a silent open session (no logout, no deletion) and reapplies its settings', async () => {
+    const db = database(); db.rpc.mockImplementation(async (fn: string) => ({ data: fn === 'whatsapp_claim_stale_restart' ? 'lease-1' : null, error: null }));
+    const call = vi.fn(async (path: string) => path.includes('connectionState') ? { instance: { state: 'open' } } : path.includes('settings/find') ? { alwaysOnline: false } : {});
+    expect((await recoverStaleInstance(db, call, name, company, webhook)).success).toBe(true);
+    const paths = call.mock.calls.map(([path]) => path);
+    expect(paths).toContain(`/instance/restart/${name}`);
+    expect(paths).toContain(`/webhook/set/${name}`);
+    expect(paths.some(path => /logout|delete/.test(path))).toBe(false);
+    expect(db.rpc).toHaveBeenLastCalledWith('whatsapp_finish_restart', expect.objectContaining({ _token: 'lease-1', _open: true }));
+  });
+  it('never interrupts a session that is already reconnecting by itself', async () => {
+    const db = database(); db.rpc.mockImplementation(async (fn: string) => ({ data: fn === 'whatsapp_claim_stale_restart' ? 'lease-1' : null, error: null }));
+    const call = vi.fn(async (_path: string) => ({ instance: { state: 'connecting' } }));
+    expect((await recoverStaleInstance(db, call, name, company, webhook)).success).toBe(false);
+    expect(call.mock.calls.some(([path]) => path.includes('/restart/'))).toBe(false);
+    expect(db.rpc).toHaveBeenLastCalledWith('whatsapp_finish_restart', expect.objectContaining({ _open: false }));
+    expect(db.update).not.toHaveBeenCalled();
   });
 });

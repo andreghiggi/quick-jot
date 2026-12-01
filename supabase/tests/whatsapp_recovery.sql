@@ -62,4 +62,38 @@ BEGIN
   ASSERT has_table_privilege('service_role','public.whatsapp_recovery','UPDATE'), 'service can persist recovery';
   RAISE NOTICE 'WhatsApp recovery: scheduling, tenant, lease, breaker and privilege assertions passed';
 END $$;
+DO $$
+DECLARE n text; c uuid; token uuid;
+BEGIN
+  -- Stale socket claim (deploy/sql/20261201010000_whatsapp_stale_socket_recovery_auto.sql).
+  SELECT i.instance_name,i.company_id INTO n,c FROM public.whatsapp_instances i
+    JOIN public.company_modules m ON m.company_id=i.company_id AND m.module_name='whatsapp' AND m.enabled
+    WHERE i.instance_name LIKE 'ct-%' LIMIT 1;
+  INSERT INTO public.whatsapp_recovery(instance_name,company_id) VALUES(n,c) ON CONFLICT DO NOTHING;
+  UPDATE public.whatsapp_recovery_gate SET lease_until=NULL,lease_token=NULL,next_allowed_at=now();
+  UPDATE public.whatsapp_recovery SET phase='ready',attempts=0,lease_token=NULL,lease_until=NULL,last_restart_at=NULL,
+    probe_failures=1,probe_failed_since=now()-interval '3 minutes',probe_last_at=now() WHERE instance_name=n;
+  ASSERT public.whatsapp_claim_stale_restart(n,c) IS NULL, 'one silent probe is not evidence';
+  UPDATE public.whatsapp_recovery SET probe_failures=2,probe_failed_since=now()-interval '90 seconds' WHERE instance_name=n;
+  ASSERT public.whatsapp_claim_stale_restart(n,c) IS NULL, 'silence must span 2 minutes';
+  UPDATE public.whatsapp_recovery SET probe_failed_since=now()-interval '3 minutes',probe_last_at=now()-interval '2 minutes' WHERE instance_name=n;
+  ASSERT public.whatsapp_claim_stale_restart(n,c) IS NULL, 'latest evidence must be fresh';
+  UPDATE public.whatsapp_recovery SET probe_last_at=now(),last_restart_at=now()-interval '3 hours 59 minutes' WHERE instance_name=n;
+  ASSERT public.whatsapp_claim_stale_restart(n,c) IS NULL, 'no second restart within 4 hours';
+  UPDATE public.whatsapp_recovery SET last_restart_at=now()-interval '4 hours 1 minute',phase='retry_pending' WHERE instance_name=n;
+  ASSERT public.whatsapp_claim_stale_restart(n,c) IS NULL, 'only healthy-looking sessions use this path';
+  UPDATE public.whatsapp_recovery SET phase='ready' WHERE instance_name=n;
+  ASSERT public.whatsapp_claim_stale_restart(n,'00000000-0000-0000-0000-000000000000'::uuid) IS NULL, 'tenant mismatch denied';
+  token := public.whatsapp_claim_stale_restart(n,c);
+  ASSERT token IS NOT NULL, 'confirmed silent session claimed';
+  ASSERT (SELECT phase='recovering' AND attempts=1 AND probe_failures=0 AND lease_token=token FROM public.whatsapp_recovery WHERE instance_name=n), 'claim fences the lease and clears evidence';
+  ASSERT public.whatsapp_claim_restart(n,c,true) IS NULL, 'manual cannot overlap stale restart';
+  PERFORM public.whatsapp_finish_restart(n,token,true,'ok');
+  ASSERT (SELECT phase='ready' AND attempts=0 AND lease_token IS NULL FROM public.whatsapp_recovery WHERE instance_name=n), 'finish releases';
+  UPDATE public.whatsapp_recovery SET probe_failures=3,probe_failed_since=now()-interval '10 minutes',probe_last_at=now() WHERE instance_name=n;
+  UPDATE public.whatsapp_recovery_gate SET next_allowed_at=now();
+  ASSERT public.whatsapp_claim_stale_restart(n,c) IS NULL, 'just-restarted session is in 4-hour cooldown';
+  ASSERT NOT has_function_privilege('authenticated','public.whatsapp_claim_stale_restart(text,uuid)','EXECUTE'), 'users cannot trigger restarts';
+  RAISE NOTICE 'WhatsApp stale socket claim assertions passed';
+END $$;
 ROLLBACK;

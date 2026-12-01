@@ -88,3 +88,90 @@ export async function recoverInstance(db: any, call: EvolutionRequest, name: str
   }
   return { success: open && configured, state: open ? 'open' : 'close', error: open && configured ? undefined : detail };
 }
+
+// ── Stale socket ("open" but no longer answering WhatsApp) ─────────────────────────
+// The probe is an uncached Baileys IQ query (business profile of the session's own number)
+// that must round-trip to WhatsApp through the live socket; a healthy session answers in
+// well under a second. Only an accepted request that gets no answer within the timeout is
+// evidence of a stuck socket. Any HTTP answer, even an error, is inconclusive.
+export const PROBE_TIMEOUT_MS = 10000;
+export const PROBE_HEALTHY_INTERVAL_MS = 5 * 60000;
+export const PROBE_CONFIRM_INTERVAL_MS = 2 * 60000;
+export const STALE_RESTART_COOLDOWN_MS = 4 * 60 * 60000;
+export const OUTBOUND_QUIET_MS = 90000;
+export type ProbeResult = 'alive' | 'unresponsive' | 'unknown';
+export type StaleDecision = 'restart' | 'confirming' | 'cooldown' | 'busy' | 'provider_issue';
+
+export async function probeSocket(call: EvolutionRequest, name: string): Promise<ProbeResult> {
+  try {
+    await call(`/chat/fetchBusinessProfile/${name}`, 'POST', {}, PROBE_TIMEOUT_MS);
+    return 'alive';
+  } catch (error) {
+    const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+    return timedOut ? 'unresponsive' : 'unknown';
+  }
+}
+
+export function probeDue(row: { probe_failures?: number | null; probe_last_at?: string | null }, now: number): boolean {
+  const last = row.probe_last_at ? Date.parse(row.probe_last_at) : NaN;
+  if (!Number.isFinite(last)) return true;
+  return now - last >= ((row.probe_failures ?? 0) > 0 ? PROBE_CONFIRM_INTERVAL_MS : PROBE_HEALTHY_INTERVAL_MS);
+}
+
+const age = (iso: string | null | undefined, now: number) => {
+  const at = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(at) ? now - at : Infinity;
+};
+
+// failures counts consecutive unanswered probes including the current one. control is a
+// probe of another session on the same provider in this run ('none' when there is none):
+// if it also fails, the provider or WhatsApp is slow for everyone and nothing restarts.
+export function staleRestartDecision(i: {
+  failures: number; failedSince: string | null; lastRestartAt: string | null; lastOutboundAt: string | null;
+  unresponsiveInRun: number; control: ProbeResult | 'none'; now: number;
+}): StaleDecision {
+  if (i.unresponsiveInRun > 1 || i.control === 'unresponsive' || i.control === 'unknown') return 'provider_issue';
+  if (i.failures < 2 || age(i.failedSince, i.now) < PROBE_CONFIRM_INTERVAL_MS) return 'confirming';
+  if (age(i.lastRestartAt, i.now) < STALE_RESTART_COOLDOWN_MS) return 'cooldown';
+  if (age(i.lastOutboundAt, i.now) < OUTBOUND_QUIET_MS) return 'busy';
+  return 'restart';
+}
+
+export async function recoverStaleInstance(db: any, call: EvolutionRequest, name: string, companyId: string, webhookUrl: string) {
+  // The database re-checks every guard (evidence, 4h cooldown, global lease) atomically.
+  const { data: token, error } = await db.rpc('whatsapp_claim_stale_restart', { _name: name, _company: companyId });
+  if (error) throw new Error('Recovery storage unavailable');
+  if (!token) return { success: false, skipped: true, error: 'Reinício automático bloqueado pelas travas de segurança.' };
+  let open = false;
+  let configured = false;
+  let attempted = false;
+  let detail = 'Conexão sem resposta do WhatsApp; o reinício sem QR não reabriu em 10 segundos.';
+  try {
+    // A session already reconnecting by itself is never interrupted.
+    const state = (await call(`/instance/connectionState/${name}`))?.instance?.state;
+    if (state !== 'open' && state !== 'close') {
+      detail = 'Conexão já estava se reconectando sozinha; nenhum reinício foi feito.';
+      throw new Error('Provider is reconnecting');
+    }
+    attempted = true;
+    open = await restartAndVerify(call, name);
+    if (open) {
+      await restoreConfiguration(call, name, webhookUrl);
+      configured = true;
+      detail = 'Conexão sem resposta do WhatsApp reiniciada automaticamente (sem QR); ajustes reaplicados.';
+    }
+  } catch {
+    if (attempted) detail = 'Falha ao reiniciar ou reconfigurar a conexão sem resposta; novas tentativas automáticas são limitadas.';
+  } finally {
+    const { error: finishError } = await db.rpc('whatsapp_finish_restart', {
+      _name: name, _token: token, _open: open && configured, _detail: detail,
+    });
+    if (finishError) throw new Error('Recovery result could not be persisted');
+    if (attempted) {
+      const { error: statusError } = await db.from('whatsapp_instances').update({ status: open ? 'connected' : 'disconnected' })
+        .eq('instance_name', name).eq('company_id', companyId);
+      if (statusError) throw new Error('Connection status could not be persisted');
+    }
+  }
+  return { success: open && configured, state: open ? 'open' : 'close', error: open && configured ? undefined : detail };
+}
