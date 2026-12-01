@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { nfeDanfeHtml, nfeDanfeSaveName, nfeIssuerPhone, nfePhoneDisplay } from './nfeDanfe';
+import { nfeDanfeHtml, nfeDanfeSaveName, nfeHasDuplicatas, nfeIssuerPhone, nfePhoneDisplay } from './nfeDanfe';
+
+describe('NF-e billing section eligibility', () => {
+  it('omits billing when there are no installments', () => {
+    expect(nfeHasDuplicatas(undefined)).toBe(false);
+    expect(nfeHasDuplicatas(null)).toBe(false);
+    expect(nfeHasDuplicatas({})).toBe(false);
+    expect(nfeHasDuplicatas({ duplicatas: [] })).toBe(false);
+  });
+  it('retains billing when the source has installments', () => {
+    expect(nfeHasDuplicatas({ duplicatas: [{ numero: '001', vencimento: '2026-12-30', valor: 100 }] })).toBe(true);
+  });
+});
 
 describe('NF-e issuer contact presentation', () => {
   it('uses the company phone only when the XML phone is absent', () => {

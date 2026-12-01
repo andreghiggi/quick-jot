@@ -40,6 +40,11 @@ export function nfeDanfeSaveName(numero: unknown, cliente: unknown): string {
   return `NF-e ${identity} - ${clean(cliente) || 'Consumidor'}`;
 }
 
+/** Show the billing section only when the source document has installments. */
+export function nfeHasDuplicatas(cobranca: { duplicatas?: unknown } | null | undefined): boolean {
+  return Array.isArray(cobranca?.duplicatas) && cobranca.duplicatas.length > 0;
+}
+
 /** Shared read-only model 55 sheet. Blank fiscal identifiers in preview are intentional. */
 export function nfeDanfeHtml(company: any, p: any, preview = true): string {
   const d = p.destinatario || {}, e = d.endereco || {}, t = p.transporte || {};
@@ -86,7 +91,7 @@ export function nfeDanfeHtml(company: any, p: any, preview = true): string {
   ${row(cell('NOME / RAZÃO SOCIAL', d.razao_social) + cell('CNPJ / CPF', formatCpfCnpj(d.cnpj || d.cpf || '')) + cell('DATA DA EMISSÃO', date(p.data_emissao)), '61% 23% 16%')}
   ${row(cell('ENDEREÇO', [e.logradouro, e.numero, e.complemento].filter(Boolean).join(', ')) + cell('BAIRRO / DISTRITO', e.bairro) + cell('CEP', formatCep(e.cep || '')) + cell('DATA DA SAÍDA/ENTRADA', date(p.data_saida_entrada)), '47% 21% 16% 16%')}
   ${row(cell('MUNICÍPIO', e.municipio) + cell('UF', e.uf) + cell(d.telefone ? 'TELEFONE' : '', nfePhoneDisplay(d.telefone)) + cell('INSCRIÇÃO ESTADUAL', d.inscricao_estadual || (d.indIEDest === '2' ? 'ISENTO' : '')) + cell('HORA DA SAÍDA/ENTRADA', date(p.data_saida_entrada, true)), '47% 4% 16% 17% 16%')}
-  ${title('FATURA / DUPLICATA')}<div class="nf55-installments">${(p.cobranca?.duplicatas || []).map((i: any) => cell('Num. ' + i.numero, `Venc. ${date(i.vencimento + 'T12:00:00-03:00')} — R$ ${number(i.valor)}`)).join('') || cell('', '')}</div>
+  ${nfeHasDuplicatas(p.cobranca) ? `${title('FATURA / DUPLICATA')}<div class="nf55-installments">${p.cobranca.duplicatas.map((i: any) => cell('Num. ' + i.numero, `Venc. ${date(i.vencimento + 'T12:00:00-03:00')} — R$ ${number(i.valor)}`)).join('')}</div>` : ''}
   ${title('CÁLCULO DO IMPOSTO')}${row(taxFields.map(([l, v]) => cell(String(l), taxValue(v), 'nf55-right')).join(''), 'repeat(8,minmax(0,1fr))')}
   ${title('TRANSPORTADOR / VOLUMES TRANSPORTADOS')}
   ${row(cell('NOME / RAZÃO SOCIAL', tr.razao_social) + cell('FRETE', NFE_FREIGHT_MODES.find(m => m.code === String(t.modalidade_frete))?.label || '') + cell('CÓDIGO ANTT', ve.rntc) + cell('PLACA DO VEÍCULO', ve.placa) + cell('UF', ve.uf) + cell('CNPJ / CPF', formatCpfCnpj(tr.documento || '')), '29% 18% 13% 14% 4% 22%')}

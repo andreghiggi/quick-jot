@@ -1,5 +1,9 @@
 # Roadmap — Retomada ComandaTech
 
+## NF-e — quadro vazio de duplicatas (01/12)
+- [x] Ocultar Fatura / Duplicata sem duplicatas na origem, mantendo parcelas existentes e XML intacto.
+- [x] 13 testes aprovados e renderização digital com/sem duplicatas conferida; build OK, sem emissão nem publicação.
+
 ## NF-e — padronização da listagem e DANFE (01/12)
 - [x] Padronizar tabela e indicadores com o Monitor, preservando ações e filtros existentes.
 - [x] Compartilhar logo e telefone nas duas impressões, priorizando telefone do XML e sem alterar documento fiscal.
