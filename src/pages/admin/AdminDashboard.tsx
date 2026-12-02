@@ -1,3 +1,5 @@
+import { CompanySegmentPicker } from '@/components/admin/CompanySegmentPicker';
+import { segmentAccessUrl, type CompanySegment } from '@/lib/companySegment';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -73,6 +75,7 @@ export default function AdminDashboard() {
   // New company form
   const [newCompanyName, setNewCompanyName] = useState('');
   const [newCompanySlug, setNewCompanySlug] = useState('');
+  const [newCompanySegment, setNewCompanySegment] = useState<CompanySegment>('food');
   const [newCompanyPhone, setNewCompanyPhone] = useState('');
   const [newCompanyEmail, setNewCompanyEmail] = useState('');
   const [newCompanyPassword, setNewCompanyPassword] = useState('');
@@ -151,6 +154,20 @@ export default function AdminDashboard() {
 
       if (error) throw error;
 
+      // Grava no banco os módulos do tipo de negócio escolhido (Food é o padrão sem perfil).
+      if (newCompanySegment !== 'food') {
+        const { error: segmentErr } = await supabase.rpc('set_company_segment', {
+          _company_id: newCompany.id,
+          _segment: newCompanySegment,
+        });
+        if (segmentErr) {
+          console.error('set_company_segment error:', segmentErr);
+          toast.error('Empresa criada, mas o tipo de negócio NÃO foi gravado. Abra "Módulos" da empresa e escolha o tipo novamente.');
+        } else {
+          toast.info(`Link de acesso da loja: ${segmentAccessUrl(newCompanySegment)}`, { duration: 15000 });
+        }
+      }
+
       // Cria o usuário de acesso e vincula à empresa (sem isso o login nunca funciona)
       const { data: userResponse, error: userErr } = await supabase.functions.invoke(
         'create-company-user',
@@ -176,6 +193,7 @@ export default function AdminDashboard() {
       setIsDialogOpen(false);
       setNewCompanyName('');
       setNewCompanySlug('');
+      setNewCompanySegment('food');
       setNewCompanyPhone('');
       setNewCompanyEmail('');
       setNewCompanyPassword('');
@@ -326,6 +344,10 @@ export default function AdminDashboard() {
         </DialogHeader>
         <form onSubmit={handleCreateCompany} className="space-y-4">
           <div className="space-y-2">
+            <Label>Tipo de negócio *</Label>
+            <CompanySegmentPicker value={newCompanySegment} onChange={setNewCompanySegment} disabled={isCreating} />
+          </div>
+          <div className="space-y-2">
             <Label htmlFor="company-name">Nome da Empresa *</Label>
             <Input
               id="company-name"
@@ -350,7 +372,9 @@ export default function AdminDashboard() {
               disabled={isCreating}
             />
             <p className="text-xs text-muted-foreground">
-              URL do cardápio: /cardapio/{newCompanySlug || 'slug-da-empresa'}
+              {newCompanySegment === 'varejo'
+                ? `Link de acesso: ${segmentAccessUrl('varejo')}`
+                : `URL do cardápio: /cardapio/${newCompanySlug || 'slug-da-empresa'}`}
             </p>
           </div>
           <div className="space-y-2">

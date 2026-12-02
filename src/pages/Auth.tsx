@@ -12,8 +12,8 @@ import { Switch } from '@/components/ui/switch';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { z } from 'zod';
-import { getBrandLogo } from '@/lib/brandLogo';
-import { getLoginIsFlorist, getProductTagline, usesTableService } from '@/lib/companyProfile';
+import { getProfileLogo, getProfileWideLogo } from '@/lib/brandLogo';
+import { getLoginProfile, getProfileTagline, profileUsesTableService } from '@/lib/companyProfile';
 
 const loginSchema = z.object({
   email: z.string().email('Email inválido'),
@@ -61,7 +61,8 @@ export default function Auth() {
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
   const [isWaiterLogin, setIsWaiterLogin] = useState(false);
-  const [isFloristLogin] = useState(() => getLoginIsFlorist());
+  const [loginProfile] = useState(() => getLoginProfile());
+  const wideLogo = getProfileWideLogo(loginProfile);
   const [waiterCpf, setWaiterCpf] = useState('');
   const [waiterPin, setWaiterPin] = useState('');
   
@@ -214,13 +215,23 @@ export default function Auth() {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <div className="w-20 h-20 rounded-2xl overflow-hidden flex items-center justify-center bg-white shadow-lg">
-              <img src={getBrandLogo(isFloristLogin)} alt="ComandaTech" className="w-16 h-16 object-contain" />
-            </div>
-          </div>
-          <CardTitle className="text-2xl text-primary">ComandaTech</CardTitle>
-          <CardDescription>{getProductTagline(isFloristLogin)}</CardDescription>
+          {wideLogo ? (
+            <>
+              <img src={wideLogo} alt="ComandaTech Gestão Inteligente" className="mx-auto mb-2 h-auto w-full max-w-[300px] object-contain" />
+              <CardTitle className="sr-only">ComandaTech Gestão Inteligente</CardTitle>
+              <CardDescription>Gestão inteligente para o seu comércio</CardDescription>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-center mb-4">
+                <div className="w-20 h-20 rounded-2xl overflow-hidden flex items-center justify-center bg-white shadow-lg">
+                  <img src={getProfileLogo(loginProfile)} alt="ComandaTech" className="w-16 h-16 object-contain" />
+                </div>
+              </div>
+              <CardTitle className="text-2xl text-primary">ComandaTech</CardTitle>
+              <CardDescription>{getProfileTagline(loginProfile)}</CardDescription>
+            </>
+          )}
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="login" className="w-full">
@@ -229,7 +240,7 @@ export default function Auth() {
             </TabsList>
             
             <TabsContent value="login">
-              {usesTableService(isFloristLogin) && (
+              {profileUsesTableService(loginProfile) && (
               <div className="flex items-center justify-end gap-2 mt-4">
                 <Label htmlFor="waiter-toggle" className="text-sm text-muted-foreground cursor-pointer">
                   Sou garçom

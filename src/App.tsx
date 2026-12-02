@@ -24,6 +24,7 @@ import { useCardapioEnabled } from "@/hooks/useCardapioEnabled";
 import { useNfseEnabled } from "@/hooks/useNfseEnabled";
 import { useAutoVersionUpdate } from "@/hooks/useAutoVersionUpdate";
 import { CompanyProfileTheme } from "@/components/CompanyProfileTheme";
+import { useCompanyProfile } from "@/hooks/useCompanyProfile";
 const PDVV2 = lazy(() => import("./pages/PDVV2"));
 
 const queryClient = new QueryClient();
@@ -33,8 +34,10 @@ function RootRedirect() {
   const { enabled: pdvV2Enabled, loading: pdvV2Loading } = usePdvV2Enabled(company?.id);
   const { enabled: mercadoEnabled, loading: mercadoLoading } = useMercadoEnabled(company?.id);
   const { enabled: cardapioEnabled, loading: cardapioLoading } = useCardapioEnabled(company?.id);
+  // Perfil confirmado pelos módulos desta empresa; nunca decide com dados de outra loja.
+  const { profileHome, resolved: profileResolved } = useCompanyProfile(company?.id);
 
-  if (loading || (user && !userDataReady) || (user && company?.id && pdvV2Loading)) {
+  if (loading || (user && !userDataReady) || (user && company?.id && (pdvV2Loading || !profileResolved))) {
     return <PageLoader />;
   }
   if (!user) return <Navigate to="/auth" replace />;
@@ -44,6 +47,8 @@ function RootRedirect() {
     if (isReseller()) return <Navigate to="/revendedor/home" replace />;
   }
   if (isWaiter()) return <Navigate to="/garcom" replace />;
+  // Perfil Varejo abre direto no Frente de Caixa, antes das regras de restaurante.
+  if (profileHome) return <Navigate to={profileHome} replace />;
   if (!pdvV2Loading && pdvV2Enabled) return <Navigate to="/pdv-v2" replace />;
   // Loja SÓ Mercado (sem Cardápio e sem PDV V2) → abre direto na Frente de Caixa.
   // Precisa esperar pdvV2Loading resolver e confirmar pdvV2Enabled=false antes
@@ -152,6 +157,7 @@ function AppRoutes() {
       {/* Public Routes */}
       <Route path="/auth" element={<Auth />} />
       <Route path="/floricultura" element={<Navigate to="/auth?perfil=floricultura" replace />} />
+      <Route path="/varejo" element={<Navigate to="/auth?perfil=varejo" replace />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/cardapio/:slug" element={<P.Menu />} />
       <Route path="/mesa/:slug" element={<P.MesaQR />} />

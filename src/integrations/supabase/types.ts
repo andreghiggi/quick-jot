@@ -5628,6 +5628,10 @@ export type Database = {
         }
         Returns: Json
       }
+      set_company_segment: {
+        Args: { _company_id: string; _segment: string }
+        Returns: string
+      }
       sync_pdv_sale_counters: {
         Args: Record<PropertyKey, never>
         Returns: Json

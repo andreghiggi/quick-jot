@@ -1,3 +1,5 @@
+import { CompanySegmentPicker } from '@/components/admin/CompanySegmentPicker';
+import { segmentAccessUrl, type CompanySegment } from '@/lib/companySegment';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ResellerLayout } from '@/components/reseller/ResellerLayout';
@@ -75,6 +77,8 @@ export default function ResellerLojas() {
   const [paymentOption, setPaymentOption] = useState<'now' | '30_days' | '3x_no_entry' | '3x_entry'>('now');
   // form state — Vencimento das mensalidades desta loja
   const [dueDay, setDueDay] = useState<string>('20');
+  // form state — Tipo de negócio
+  const [newSegment, setNewSegment] = useState<CompanySegment>('food');
 
   function generateSlug(name: string): string {
     return name
@@ -93,6 +97,7 @@ export default function ResellerLojas() {
     setRespName(''); setRespCpf(''); setRespRg(''); setRespEmail(''); setRespPhone('');
     setPaymentOption('now');
     setDueDay('20');
+    setNewSegment('food');
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -145,6 +150,7 @@ export default function ResellerLojas() {
       responsible_phone: respPhone.trim(),
       activation_payment_option: paymentOption,
       next_invoice_due_day: Number(dueDay),
+      segment: newSegment,
     });
 
     if (success) {
@@ -453,6 +459,10 @@ export default function ResellerLojas() {
             <DialogTitle>Cadastrar Nova Loja</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleCreate} className="space-y-6">
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Tipo de Negócio *</h3>
+              <CompanySegmentPicker value={newSegment} onChange={setNewSegment} disabled={isCreating} />
+            </section>
             {/* Dados da Empresa */}
             <section className="space-y-3">
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Dados da Empresa</h3>
@@ -553,7 +563,9 @@ export default function ResellerLojas() {
                   disabled={isCreating}
                 />
                 <p className="text-xs text-muted-foreground">
-                  URL do cardápio: /cardapio/{newSlug || 'slug-da-loja'}
+                  {newSegment === 'varejo'
+                    ? `Link de acesso: ${segmentAccessUrl('varejo')}`
+                    : `URL do cardápio: /cardapio/${newSlug || 'slug-da-loja'}`}
                 </p>
               </div>
               <div className="space-y-2">

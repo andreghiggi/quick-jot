@@ -3,10 +3,25 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { 
   Monitor,
-  Loader2
+  Loader2,
+  Copy,
+  Store
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { CompanySegmentPicker } from '@/components/admin/CompanySegmentPicker';
+import {
+  COMPANY_SEGMENTS, isModuleSelectable, segmentAccessUrl, segmentChangeSummary, segmentFromModules,
+  type CompanySegment,
+} from '@/lib/companySegment';
 
 interface CompanyModulesControlProps {
   companyId: string;
@@ -86,7 +101,9 @@ const AVAILABLE_MODULES = [
 ];
 
 export function CompanyModulesControl({ companyId }: CompanyModulesControlProps) {
-  const { modules, loading, toggleModule, isModuleEnabled } = useCompanyModules({ companyId });
+  const { modules, loading, toggleModule, setSegment, isModuleEnabled } = useCompanyModules({ companyId });
+  const [pendingSegment, setPendingSegment] = useState<CompanySegment | null>(null);
+  const [savingSegment, setSavingSegment] = useState(false);
 
   if (loading) {
     return (
@@ -109,7 +126,72 @@ export function CompanyModulesControl({ companyId }: CompanyModulesControlProps)
     await toggleModule(moduleName, checked);
   }
 
+  const segment = segmentFromModules(isModuleEnabled);
+  const accessUrl = segmentAccessUrl(segment);
+
+  async function confirmSegment() {
+    if (!pendingSegment) return;
+    setSavingSegment(true);
+    await setSegment(pendingSegment);
+    setSavingSegment(false);
+    setPendingSegment(null);
+  }
+
+  async function copyAccessUrl() {
+    try {
+      await navigator.clipboard.writeText(accessUrl);
+      toast.success('Link de acesso copiado!');
+    } catch {
+      toast.error('Não foi possível copiar. Selecione o link e copie manualmente.');
+    }
+  }
+
   return (
+    <div className="space-y-4">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Store className="w-5 h-5" />
+          Tipo de negócio
+        </CardTitle>
+        <CardDescription>
+          Define a identidade, o link de acesso e quais módulos ficam disponíveis para esta empresa
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <CompanySegmentPicker value={segment} onChange={setPendingSegment} disabled={savingSegment} />
+        <div className="space-y-2">
+          <Label htmlFor={`access-url-${companyId}`}>Link de acesso da loja</Label>
+          <div className="flex gap-2">
+            <Input id={`access-url-${companyId}`} readOnly value={accessUrl} onFocus={(e) => e.currentTarget.select()} />
+            <Button type="button" variant="outline" onClick={copyAccessUrl} className="gap-2 shrink-0">
+              <Copy className="w-4 h-4" />
+              Copiar
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+
+    <AlertDialog open={!!pendingSegment} onOpenChange={(open) => { if (!open && !savingSegment) setPendingSegment(null); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            Mudar para {COMPANY_SEGMENTS.find((item) => item.value === pendingSegment)?.label}?
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {pendingSegment ? segmentChangeSummary(pendingSegment) : ''}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={savingSegment}>Cancelar</AlertDialogCancel>
+          <AlertDialogAction disabled={savingSegment} onClick={(e) => { e.preventDefault(); void confirmSegment(); }}>
+            {savingSegment ? 'Salvando...' : 'Confirmar'}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
@@ -122,7 +204,7 @@ export function CompanyModulesControl({ companyId }: CompanyModulesControlProps)
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
-          {AVAILABLE_MODULES.map(module => {
+          {AVAILABLE_MODULES.filter(module => isModuleSelectable(segment, module.name)).map(module => {
             const enabled = isModuleEnabled(module.name);
             const isPdvV2 = module.name === 'pdv_v2';
             return (
@@ -154,5 +236,6 @@ export function CompanyModulesControl({ companyId }: CompanyModulesControlProps)
         </div>
       </CardContent>
     </Card>
+    </div>
   );
 }

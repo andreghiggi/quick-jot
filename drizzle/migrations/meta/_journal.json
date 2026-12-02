@@ -71,6 +71,13 @@
       "when": 1795540637931,
       "tag": "0009_florist_notice_order",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796178084579,
+      "tag": "0010_varejo_profile",
+      "breakpoints": true
     }
   ]
 }

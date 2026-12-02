@@ -1,3 +1,4 @@
+import { segmentAccessUrl, type CompanySegment } from '@/lib/companySegment';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuthContext } from '@/contexts/AuthContext';
@@ -107,6 +108,7 @@ export function useResellerPortal() {
     responsible_phone?: string;
     activation_payment_option?: 'now' | '30_days' | '3x_no_entry' | '3x_entry';
     next_invoice_due_day?: number;
+    segment?: CompanySegment;
   }): Promise<boolean> {
     if (!reseller) return false;
 
@@ -148,6 +150,20 @@ export function useResellerPortal() {
           reseller_id: reseller.id,
           company_id: newCompany.id,
         });
+
+      // Grava no banco os módulos do tipo de negócio escolhido (Food é o padrão sem perfil).
+      if (data.segment && data.segment !== 'food') {
+        const { error: segmentErr } = await supabase.rpc('set_company_segment', {
+          _company_id: newCompany.id,
+          _segment: data.segment,
+        });
+        if (segmentErr) {
+          console.error('set_company_segment error:', segmentErr);
+          toast.error('Loja criada, mas o tipo de negócio NÃO foi gravado. Abra "Módulos" da loja e escolha o tipo novamente.');
+        } else {
+          toast.info(`Link de acesso da loja: ${segmentAccessUrl(data.segment)}`, { duration: 15000 });
+        }
+      }
 
       // Create auth user + link to company (so the store can actually log in)
       if (data.login_email && data.initial_password) {

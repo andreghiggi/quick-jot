@@ -25,9 +25,10 @@ function boot(pathname: string, search = '', hint?: string, blocked = false) {
     },
     ComandaTechBranding: undefined as undefined | {
       initialIsFlorist: () => boolean;
-      remember: (companyId: string) => void;
+      initialProfile: () => string;
+      remember: (companyId: string, profile?: string) => void;
       clear: () => void;
-      read: () => { companyId: string; path: string } | null;
+      read: () => { companyId: string; path: string; profile: string } | null;
     },
   };
   vm.runInNewContext(bootstrap, { window, document, URLSearchParams });
@@ -66,7 +67,7 @@ describe('isolamento da indicação temporária de floricultura', () => {
   it('a confirmação grava só empresa e rota; sair remove a indicação', () => {
     const { api } = boot('/pdv-v2');
     api.remember('florist-company');
-    expect(JSON.parse(JSON.stringify(api.read()))).toEqual({ companyId: 'florist-company', path: '/pdv-v2' });
+    expect(JSON.parse(JSON.stringify(api.read()))).toEqual({ companyId: 'florist-company', path: '/pdv-v2', profile: 'floricultura' });
     api.clear();
     expect(api.read()).toBe(null);
     expect(api.initialIsFlorist()).toBe(false);
@@ -91,5 +92,53 @@ describe('florist look while modules load', () => {
   it('follows the confirmed profile once modules answered', () => {
     expect(resolveFloristLook(false, false, 'florist-company', 'florist-company')).toBe(false);
     expect(resolveFloristLook(true, false, 'florist-company', null)).toBe(true);
+  });
+});
+
+import { resolveProfileLook } from './profileBranding';
+
+describe('perfil Varejo no bootstrap síncrono', () => {
+  const retailHint = JSON.stringify({ companyId: 'retail-company', path: '/frente-caixa', profile: 'varejo' });
+
+  it('o link do Varejo ativa a marca antes do login, sem memória persistida', () => {
+    expect(boot('/varejo').api.initialProfile()).toBe('varejo');
+    const { api, storage } = boot('/auth', '?perfil=varejo');
+    expect(api.initialProfile()).toBe('varejo');
+    expect(storage.has(key)).toBe(false);
+  });
+
+  it('o login tradicional e perfis desconhecidos continuam com a marca de restaurante', () => {
+    const { api, storage } = boot('/auth', '', retailHint);
+    expect(api.initialProfile()).toBe('restaurant');
+    expect(storage.has(key)).toBe(false);
+    expect(boot('/auth', '?perfil=outro').api.initialProfile()).toBe('restaurant');
+  });
+
+  it('recarregar a última rota mantém o Varejo e nunca vira floricultura', () => {
+    const { api } = boot('/frente-caixa', '', retailHint);
+    expect(api.initialProfile()).toBe('varejo');
+    expect(api.initialIsFlorist()).toBe(false);
+    expect(boot('/produtos', '', retailHint).api.initialProfile()).toBe('restaurant');
+  });
+
+  it('a confirmação do Varejo grava o perfil junto da empresa e da rota', () => {
+    const { api } = boot('/frente-caixa');
+    api.remember('retail-company', 'varejo');
+    expect(JSON.parse(JSON.stringify(api.read()))).toEqual({ companyId: 'retail-company', path: '/frente-caixa', profile: 'varejo' });
+  });
+});
+
+describe('profile look while modules load', () => {
+  const hint = { companyId: 'retail-company', profile: 'varejo' as const };
+
+  it('keeps the retail look only for the company this tab already confirmed', () => {
+    expect(resolveProfileLook('restaurant', true, 'retail-company', hint)).toBe('varejo');
+    expect(resolveProfileLook('restaurant', true, 'other-company', hint)).toBe('restaurant');
+    expect(resolveProfileLook('restaurant', true, 'retail-company', null)).toBe('restaurant');
+  });
+
+  it('follows the confirmed profile once modules answered', () => {
+    expect(resolveProfileLook('restaurant', false, 'retail-company', hint)).toBe('restaurant');
+    expect(resolveProfileLook('varejo', false, 'retail-company', null)).toBe('varejo');
   });
 });

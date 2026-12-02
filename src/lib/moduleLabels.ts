@@ -13,6 +13,7 @@ export const MODULE_SHORT_LABEL: Record<string, string> = {
   mercado: 'Loja',
   cardapio: 'Cardápio',
   floricultura: 'Floricultura',
+  varejo: 'Varejo',
   financeiro: 'Financeiro',
   pinpdv_v1: 'PinPDV v1',
 };

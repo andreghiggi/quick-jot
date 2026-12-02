@@ -1,5 +1,42 @@
 export const FLORIST_PRIMARY_HEX = '#023c1a';
 export const DEFAULT_PRIMARY_HEX = '#ef4444';
+export const RETAIL_PRIMARY_HEX = '#c2010e';
+
+/** Perfis de empresa; `restaurant` é o padrão de quem não tem perfil próprio. */
+export type CompanyProfile = 'restaurant' | 'floricultura' | 'varejo';
+
+/**
+ * Perfil confirmado pelos módulos da empresa. Varejo e Floricultura juntos são um
+ * cadastro inconsistente (o banco impede): nenhum dos dois é assumido.
+ */
+export function resolveCompanyProfile(isEnabled: (moduleName: string) => boolean): CompanyProfile {
+  const florist = isEnabled('floricultura');
+  const retail = isEnabled('varejo');
+  if (florist && retail) return 'restaurant';
+  return retail ? 'varejo' : florist ? 'floricultura' : 'restaurant';
+}
+
+/**
+ * Tela inicial própria do perfil, ou null para seguir a regra antiga. O Varejo abre no
+ * Frente de Caixa; sem o Frente de Caixa ativo não redireciona, para não entrar em ciclo.
+ */
+export function getProfileHome(profile: CompanyProfile, frenteCaixaEnabled: boolean): string | null {
+  return profile === 'varejo' && frenteCaixaEnabled ? '/frente-caixa' : null;
+}
+
+/** Caminho do link de acesso de cada perfil. */
+export function getProfileAccessPath(profile: CompanyProfile): string {
+  return profile === 'restaurant' ? '/auth' : `/${profile}`;
+}
+
+export function getProfileTagline(profile: CompanyProfile): string {
+  return profile === 'varejo' ? 'Gestão Inteligente' : getProductTagline(profile === 'floricultura');
+}
+
+/** Varejo e Floricultura não usam comandas, mesas nem garçons. */
+export function profileUsesTableService(profile: CompanyProfile): boolean {
+  return profile === 'restaurant';
+}
 
 export interface CompanyTerminology {
   menu: string;
@@ -85,6 +122,12 @@ const LOGIN_PROFILE_KEY = 'comandatech_login_profile';
  */
 export function getLoginIsFlorist(search: string = window.location.search): boolean {
   return new URLSearchParams(search).get('perfil') === 'floricultura';
+}
+
+/** Perfil da tela de login: SOMENTE pelo link (?perfil=floricultura | varejo). */
+export function getLoginProfile(search: string = window.location.search): CompanyProfile {
+  const perfil = new URLSearchParams(search).get('perfil');
+  return perfil === 'floricultura' || perfil === 'varejo' ? perfil : 'restaurant';
 }
 
 /** Remove memória antiga de perfil gravada por versões anteriores. */

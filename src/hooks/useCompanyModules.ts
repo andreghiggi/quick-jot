@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { clearPdvV2Cache } from '@/hooks/usePdvV2Enabled';
 import { clearCardapioCache } from '@/hooks/useCardapioEnabled';
 import { clearFinanceiroCache } from '@/hooks/useFinanceiroEnabled';
+import type { CompanySegment } from '@/lib/companySegment';
 
 export interface CompanyModule {
   id: string;
@@ -120,6 +121,29 @@ export function useCompanyModules(options: UseCompanyModulesOptions = {}) {
     }
   }
 
+  /** Troca o tipo de negócio: o banco grava todos os módulos do perfil de uma vez. */
+  async function setSegment(segment: CompanySegment): Promise<boolean> {
+    if (!companyId) return false;
+    try {
+      const { error } = await supabase.rpc('set_company_segment', {
+        _company_id: companyId,
+        _segment: segment,
+      });
+      if (error) throw error;
+      invalidateCompanyModules(companyId);
+      await fetchModules(true);
+      notifyCompanyModulesChanged(companyId);
+      clearPdvV2Cache(companyId);
+      clearCardapioCache(companyId);
+      toast.success('Tipo de negócio atualizado!');
+      return true;
+    } catch (error) {
+      console.error('Error setting company segment:', error);
+      toast.error('Não foi possível alterar o tipo de negócio');
+      return false;
+    }
+  }
+
   function isModuleEnabled(moduleName: string): boolean {
     const module = modules.find(m => m.module_name === moduleName);
     return module?.enabled || false;
@@ -130,6 +154,7 @@ export function useCompanyModules(options: UseCompanyModulesOptions = {}) {
     loading,
     resolved: !!companyId && resolvedCompanyId === companyId,
     toggleModule,
+    setSegment,
     isModuleEnabled,
     refetch: () => fetchModules(true)
   };

@@ -56,7 +56,7 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { getBrandLogo } from '@/lib/brandLogo';
+import { SidebarBrand } from './SidebarBrand';
 import { usesTableService } from '@/lib/companyProfile';
 import { useCompanyProfile } from '@/hooks/useCompanyProfile';
 
@@ -73,9 +73,8 @@ export function PDVV2Sidebar() {
   const { enabled: fiscalTokensEnabled } = useFiscalEnabled(company?.id);
   const { enabled: tefTokensEnabled } = useTefEnabled(company?.id);
   const { settings: storeSettings } = useStoreSettings({ companyId: company?.id });
-  const { terminology, floristLook: isFlorist } = useCompanyProfile(company?.id);
-  const tableService = usesTableService(isFlorist);
-  const logoIcon = getBrandLogo(isFlorist);
+  const { terminology, floristLook: isFlorist, retailLook: isRetail, look } = useCompanyProfile(company?.id);
+  const tableService = usesTableService(isFlorist) && !isRetail;
   const financeiroActive = financeiroEnabled || isModuleEnabled('financeiro');
 
   const getInitials = (name: string | null | undefined) => {
@@ -83,8 +82,11 @@ export function PDVV2Sidebar() {
     return name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2);
   };
 
-  const home = [{ title: 'PDV', icon: Monitor, href: '/pdv-v2' }];
-  const operations = [
+  // Varejo: o Frente de Caixa é a tela principal; sem PDV, pedidos e itens de restaurante.
+  const home = isRetail
+    ? [{ title: 'Frente de Caixa', icon: ScanBarcode, href: '/frente-caixa' }]
+    : [{ title: 'PDV', icon: Monitor, href: '/pdv-v2' }];
+  const operations = isRetail ? [] : [
     { title: 'Pedidos', icon: ShoppingBag, href: '/pedidos' },
     ...(tableService ? [{ title: 'Comandas', icon: History, href: '/pdv-v2/comandas-historico' }] : []),
   ];
@@ -93,7 +95,7 @@ export function PDVV2Sidebar() {
   const movimentacoes = [
     ...(isModuleEnabled('mercado')
       ? [
-          { title: 'Frente de Caixa', icon: ScanBarcode, href: '/frente-caixa' },
+          ...(isRetail ? [] : [{ title: 'Frente de Caixa', icon: ScanBarcode, href: '/frente-caixa' }]),
           { title: 'Compras', icon: ShoppingCart, href: '/compras' },
         ]
       : []),
@@ -117,7 +119,7 @@ export function PDVV2Sidebar() {
     { title: 'Categorias', icon: FolderOpen, href: '/categorias' },
     { title: 'Subcategorias', icon: LayoutList, href: '/subcategorias' },
     { title: 'Produtos', icon: Package, href: '/produtos' },
-    { title: 'Adicionais', icon: Layers, href: '/adicionais' },
+    ...(isRetail ? [] : [{ title: 'Adicionais', icon: Layers, href: '/adicionais' }]),
     ...(isModuleEnabled('mercado')
       ? [{ title: 'Estoque', icon: Boxes, href: '/estoque' }]
       : []),
@@ -130,11 +132,11 @@ export function PDVV2Sidebar() {
   ];
 
   const salesActions = [
-    { title: 'Cupons', icon: Ticket, href: '/cupons' },
+    ...(isRetail ? [] : [{ title: 'Cupons', icon: Ticket, href: '/cupons' }]),
     ...(isModuleEnabled('sales_campaigns')
       ? [{ title: 'Campanhas de Vendas', icon: Megaphone, href: '/campanhas' }]
       : []),
-    { title: terminology.viewMenu, icon: ChefHat, href: `/cardapio/${company?.slug || ''}` },
+    ...(isRetail ? [] : [{ title: terminology.viewMenu, icon: ChefHat, href: `/cardapio/${company?.slug || ''}` }]),
   ];
 
   const finance = [
@@ -177,7 +179,7 @@ export function PDVV2Sidebar() {
     { title: 'Configurações', icon: Settings, href: '/configuracoes' },
     { title: 'Integrações', icon: Settings, href: '/configuracoes/integracoes' },
     ...(tefTokensEnabled ? [{ title: 'TEF ADM (Manutenção)', icon: Settings2, href: '/tef-adm' }] : []),
-    { title: 'WhatsApp', icon: Settings, href: '/configuracoes/whatsapp' },
+    ...(isRetail && !isModuleEnabled('whatsapp') ? [] : [{ title: 'WhatsApp', icon: Settings, href: '/configuracoes/whatsapp' }]),
   ];
 
   const renderGroup = (
@@ -229,17 +231,7 @@ export function PDVV2Sidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border p-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center bg-white shadow-sm">
-            <img src={logoIcon} alt="ComandaTech" className="w-8 h-8 object-contain" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-bold text-primary">ComandaTech</span>
-            <span className="text-xs text-muted-foreground truncate max-w-[140px]">
-              {company?.name || 'Sem empresa'}
-            </span>
-          </div>
-        </div>
+        <SidebarBrand look={look} companyName={company?.name} />
       </SidebarHeader>
 
       <SidebarContent>

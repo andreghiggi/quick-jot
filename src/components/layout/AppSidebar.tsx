@@ -64,7 +64,8 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { getBrandLogo } from '@/lib/brandLogo';
+import { SidebarBrand } from './SidebarBrand';
+import { useCompanyProfile } from '@/hooks/useCompanyProfile';
 import { AdminSidebar } from './AdminSidebar';
 import { getCompanyTerminology, usesTableService } from '@/lib/companyProfile';
 
@@ -90,7 +91,9 @@ function OperationalSidebar() {
   const isFlorist = isModuleEnabled('floricultura');
   const terminology = getCompanyTerminology(isFlorist);
   const tableService = usesTableService(isFlorist) && isModuleEnabled('mesas');
-  const logoIcon = getBrandLogo(isFlorist);
+  // Só aparência do menu: o Varejo usa a própria marca e um menu enxuto de loja.
+  const { retailLook: isRetail } = useCompanyProfile(company?.id);
+  const brandLook = isRetail ? 'varejo' : isFlorist ? 'floricultura' : 'restaurant';
   // Fallback robusto: useMercadoEnabled depende de cache em localStorage e pode
   // ficar momentaneamente desatualizado. O useCompanyModules tem realtime e é a
   // fonte da verdade — combinamos os dois para evitar sumiço do grupo Movimentações.
@@ -103,7 +106,7 @@ function OperationalSidebar() {
   // restaurante de verdade, não um "mercado só" — só desligou o Cardápio
   // online por escolha própria. Sem essa checagem, o menu principal ficava
   // reduzido a só "Frente de Caixa", escondendo PDV/Pedidos/Comandas.
-  const mercadoOnly = mercadoActive && !cardapioEnabled && !pdvV2Enabled && !isModuleEnabled('mesas');
+  const mercadoOnly = isRetail || (mercadoActive && !cardapioEnabled && !pdvV2Enabled && !isModuleEnabled('mesas'));
 
   // Waiter-only menu
   const waiterMenuItems = [
@@ -152,7 +155,7 @@ function OperationalSidebar() {
 
   // Cadastros - bloco Produtos
   const cadastrosProdutosItems = [
-    ...(mercadoOnly ? [] : [
+    ...(mercadoOnly && !isRetail ? [] : [
       { title: 'Categorias', icon: FolderOpen, href: '/categorias' },
       { title: 'Subcategorias', icon: LayoutList, href: '/subcategorias' },
     ]),
@@ -179,7 +182,9 @@ function OperationalSidebar() {
   ] : [];
 
   // Ações de vendas
-  const acoesVendasItems = mercadoOnly ? [] : [
+  const acoesVendasItems = isRetail ? (isModuleEnabled('sales_campaigns')
+    ? [{ title: 'Campanhas de Vendas', icon: Megaphone, href: '/campanhas' }]
+    : []) : mercadoOnly ? [] : [
     { title: 'Cupons', icon: Ticket, href: '/cupons' },
     ...(isModuleEnabled('sales_campaigns')
       ? [{ title: 'Campanhas de Vendas', icon: Megaphone, href: '/campanhas' }]
@@ -291,7 +296,7 @@ function OperationalSidebar() {
   // O grupo "Compras" foi removido — agora há um único link "Compras" dentro de Movimentações
   // que abre o hub `/compras` (com sidebar GWeb: Manifestação, Importar XML, XML do mês).
 
-  const whatsappConfigItems = mercadoOnly ? [] : [
+  const whatsappConfigItems = (isRetail ? !isModuleEnabled('whatsapp') : mercadoOnly) ? [] : [
     {
       title: 'WhatsApp',
       icon: MessageCircle,
@@ -347,17 +352,7 @@ function OperationalSidebar() {
     return (
       <Sidebar>
         <SidebarHeader className="border-b border-sidebar-border p-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center bg-white shadow-sm">
-              <img src={logoIcon} alt="ComandaTech" className="w-8 h-8 object-contain" />
-            </div>
-            <div className="flex flex-col">
-              <span className="font-bold text-primary">ComandaTech</span>
-              <span className="text-xs text-muted-foreground truncate max-w-[140px]">
-                {company?.name || 'Sem empresa'}
-              </span>
-            </div>
-          </div>
+          <SidebarBrand look={brandLook} companyName={company?.name} />
         </SidebarHeader>
 
         <SidebarContent>
@@ -415,17 +410,7 @@ function OperationalSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border p-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl overflow-hidden flex items-center justify-center bg-white shadow-sm">
-            <img src={logoIcon} alt="ComandaTech" className="w-8 h-8 object-contain" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-bold text-primary">ComandaTech</span>
-            <span className="text-xs text-muted-foreground truncate max-w-[140px]">
-              {company?.name || 'Sem empresa'}
-            </span>
-          </div>
-        </div>
+        <SidebarBrand look={brandLook} companyName={company?.name} />
       </SidebarHeader>
 
       <SidebarContent>
