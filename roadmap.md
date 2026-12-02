@@ -1,5 +1,15 @@
 # Roadmap — Retomada ComandaTech
 
+## Perfil Varejo — Gestão Inteligente (02/12)
+- [x] Tipo de negócio (Food / Floricultura / Varejo) no cadastro de lojas do Admin e da Revenda e na tela de Módulos, gravado no banco em uma única ação restrita a Super Admin e revenda dona da loja.
+- [x] Varejo: Frente de Caixa nativo, link `/varejo`, login/título/ícone/cores próprios desde o primeiro quadro, `/` abre no Frente de Caixa e menus sem itens de restaurante.
+- [x] Banco: Varejo e Floricultura não coexistem; Frente de Caixa não desliga no Varejo. Espelho para a VPS em `deploy/sql/20261202010000_varejo_profile_auto.sql`.
+- [x] Conferido no navegador com loja de teste (já apagada): troca de tipo pela Revenda, login pelo link, F5, `/`, menu e 17 rotas; restaurante e floricultura inalterados no login.
+- [ ] "Acessar como esta loja" pela Revenda — a conta de revenda sem papel de Super Admin recebe "Permissão negada" (comportamento anterior, não alterado); conferência feita como dono da loja.
+- [ ] Criar loja Varejo pelo formulário (Admin/Revenda) de ponta a ponta — não executado para não criar login e cobrança reais; a gravação do tipo usa a mesma ação conferida na tela de Módulos.
+- [ ] Publicar e aplicar o banco na VPS — depende de autorização e da aprovação manual em Production.
+- [ ] Próximas etapas: produto com grade (só Varejo, marcado no cadastro do produto) e módulo de Etiquetas.
+
 ## NF-e — quadro vazio de duplicatas (01/12)
 - [x] Ocultar Fatura / Duplicata sem duplicatas na origem, mantendo parcelas existentes e XML intacto.
 - [x] 13 testes aprovados e renderização digital com/sem duplicatas conferida; build OK, sem emissão nem publicação.
