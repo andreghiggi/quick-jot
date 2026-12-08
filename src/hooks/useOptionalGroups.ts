@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { moveWithinVisible, orderChanges } from '@/lib/optionalGroupOrder';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
@@ -398,32 +399,31 @@ export function useOptionalGroups({ companyId }: UseOptionalGroupsOptions = {}) 
       });
   }
 
-  async function reorderGroups(reorderedGroups: OptionalGroup[]): Promise<boolean> {
+  // Move o grupo uma posição dentro da lista que a tela está exibindo
+  // (`visibleIds`), e não na lista geral da loja — ver optionalGroupOrder.
+  async function moveGroup(id: string, direction: 'up' | 'down', visibleIds?: string[]): Promise<boolean> {
+    const orderedIds = moveWithinVisible(groups, visibleIds ?? groups.map(g => g.id), id, direction);
+    if (!orderedIds) return false;
+    const changes = orderChanges(groups, orderedIds);
     try {
-      const updates = reorderedGroups.map((g, index) =>
-        supabase.from('optional_groups').update({ display_order: index }).eq('id', g.id)
+      const results = await Promise.all(
+        changes.map(c => {
+          let q = supabase.from('optional_groups').update({ display_order: c.displayOrder }).eq('id', c.id);
+          if (companyId) q = q.eq('company_id', companyId);
+          return q;
+        })
       );
-      await Promise.all(updates);
+      const failed = results.find(r => r.error);
+      if (failed?.error) throw failed.error;
       await fetchGroups();
       toast.success('Ordem atualizada!');
       return true;
     } catch (error) {
       console.error('Error reordering groups:', error);
+      await fetchGroups();
       toast.error('Erro ao reordenar grupos');
       return false;
     }
-  }
-
-  async function moveGroup(id: string, direction: 'up' | 'down'): Promise<boolean> {
-    const sorted = [...groups].sort((a, b) => a.displayOrder - b.displayOrder);
-    const idx = sorted.findIndex(g => g.id === id);
-    if (idx === -1) return false;
-    const newIdx = direction === 'up' ? idx - 1 : idx + 1;
-    if (newIdx < 0 || newIdx >= sorted.length) return false;
-    const newOrder = [...sorted];
-    const [removed] = newOrder.splice(idx, 1);
-    newOrder.splice(newIdx, 0, removed);
-    return reorderGroups(newOrder);
   }
 
   async function setSectionOrder(groupId: string, sectionOrder: string[]): Promise<boolean> {
