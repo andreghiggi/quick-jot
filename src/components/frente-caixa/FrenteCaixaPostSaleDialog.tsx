@@ -15,7 +15,7 @@
 // tef-webservice) é alterado.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -29,7 +29,15 @@ import { Loader2, Printer, CheckCircle, AlertCircle, Receipt } from 'lucide-reac
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import {
+  NFCE_PENDING_MAX_WAIT_MS,
+  NFCE_RECONCILE_MIN_GAP_MS,
+  isNfcePending,
+  pendingNfceLookup,
+  postSaleWaiting,
+} from '@/lib/nfcePendingWatch';
+import {
   consultarNFCe,
+  reconciliarNFCePorExternalId,
   reprocessarNFCe,
   printDanfeFromRecord,
   type NFCeRecord,
@@ -106,6 +114,8 @@ export function FrenteCaixaPostSaleDialog({
   const [retryCount, setRetryCount] = useState(0);
   const [printing, setPrinting] = useState(false);
   const [autoFired, setAutoFired] = useState(false);
+  const [waitExpired, setWaitExpired] = useState(false);
+  const lastReconcileAt = useRef(0);
 
   const hasTef = !!(tefReceiptLines && tefReceiptLines.length > 0);
   const tefSplit = useMemo(
@@ -129,6 +139,8 @@ export function FrenteCaixaPostSaleDialog({
     );
     setRetryCount(0);
     setAutoFired(false);
+    setWaitExpired(false);
+    lastReconcileAt.current = 0;
     // Early-print: vias já saíram na aprovação do pinpad — nascem desmarcadas
     // para o operador não imprimir de novo por engano (reimpressão disponível).
     setCheckEstab(hasTef && !tefAlreadyPrinted && tefDefaultMode !== 'none');
@@ -157,11 +169,23 @@ export function FrenteCaixaPostSaleDialog({
     const interval = setInterval(async () => {
       pollCount++;
       const shouldConsult = pollCount <= 2 || pollCount % 2 === 0;
-      if (shouldConsult && record.nfce_id && companyId) {
+      const lookup = pendingNfceLookup(record);
+      if (shouldConsult && lookup === 'consult' && companyId) {
         try {
-          await consultarNFCe(companyId, record.nfce_id);
+          await consultarNFCe(companyId, record.nfce_id!);
         } catch (e) {
           console.error('[FC PostSale] consult error:', e);
+        }
+      } else if (
+        lookup === 'reconcile' && companyId &&
+        Date.now() - lastReconcileAt.current >= NFCE_RECONCILE_MIN_GAP_MS
+      ) {
+        // Retorno da emissão se perdeu: localiza a nota pela venda (só leitura).
+        lastReconcileAt.current = Date.now();
+        try {
+          await reconciliarNFCePorExternalId(companyId, record.external_id, record.id);
+        } catch (e) {
+          console.error('[FC PostSale] reconcile error:', e);
         }
       }
       const { data } = await supabase
@@ -198,8 +222,18 @@ export function FrenteCaixaPostSaleDialog({
   // imprime DANFE automaticamente uma vez. As vias TEF, por desenho, sempre
   // são confirmadas pelo operador (mesmo no auto) para manter consistência
   // com a tela única — UNLESS tefDefaultMode === 'none'.
-  const showPrompt =
-    !emittingNfce && (status !== 'processando' && status !== 'pendente');
+  const hasRecord = !!(record || initialNfceRecord);
+  const showPrompt = !postSaleWaiting({ emitting: emittingNfce, hasRecord, status, waitExpired });
+  const nfceStillPending = showPrompt && hasRecord && !nfceError && isNfcePending(status);
+
+  // Prazo da espera: a venda já está salva, então o operador não fica preso
+  // se a nota enviada demorar. O acompanhamento segue em segundo plano.
+  const pendingWait = open && !emittingNfce && hasRecord && isNfcePending(status);
+  useEffect(() => {
+    if (!pendingWait) return;
+    const t = setTimeout(() => setWaitExpired(true), NFCE_PENDING_MAX_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [pendingWait]);
 
   useEffect(() => {
     if (!open || autoFired || !showPrompt) return;
@@ -261,7 +295,7 @@ export function FrenteCaixaPostSaleDialog({
             Finalização da venda
           </DialogTitle>
           <DialogDescription>
-            {emittingNfce || status === 'processando' || status === 'pendente'
+            {!showPrompt
               ? 'Aguardando processamento…'
               : 'Selecione o que deseja imprimir'}
           </DialogDescription>
@@ -283,6 +317,8 @@ export function FrenteCaixaPostSaleDialog({
               <div className="rounded border p-3 text-sm flex items-start gap-2">
                 {nfceAuthorized ? (
                   <CheckCircle className="w-4 h-4 text-green-600 mt-0.5 shrink-0" />
+                ) : nfceStillPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-muted-foreground mt-0.5 shrink-0" />
                 ) : (
                   <AlertCircle className="w-4 h-4 text-destructive mt-0.5 shrink-0" />
                 )}
@@ -294,6 +330,15 @@ export function FrenteCaixaPostSaleDialog({
                       </p>
                       <p className="text-xs text-muted-foreground">
                         Pronta para impressão do DANFE.
+                      </p>
+                    </>
+                  )}
+                  {nfceStillPending && (
+                    <>
+                      <p className="font-medium">NFC-e ainda em processamento</p>
+                      <p className="text-xs text-muted-foreground">
+                        A venda está salva e a nota já foi enviada. Não emita de novo: ela
+                        será concluída sozinha e aparece no Monitor NFC-e.
                       </p>
                     </>
                   )}

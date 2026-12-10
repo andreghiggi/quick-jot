@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { nfceProxyErrorText } from '@/lib/nfcePendingWatch';
 import QRCode from 'qrcode';
 import { formatReceiptCents, getNfceReceiptPayments, hasNfcePaymentReceipt } from '@/lib/nfceReceiptPayments';
 
@@ -123,14 +124,17 @@ async function callNFCeProxy(body: Record<string, any>) {
     // Try to extract real provider message from response.data (still populated on errors).
     const data: any = (response as any).data;
     const ctx: any = (response.error as any)?.context;
-    let providerMsg: string | undefined;
-    if (data && typeof data === 'object') {
-      providerMsg = data.error || data.mensagem || data.message
-        || (data.erros && JSON.stringify(data.erros))
-        || (data.raw && String(data.raw).slice(0, 300));
+    let providerMsg = nfceProxyErrorText(data);
+    // Em status não-2xx o corpo real só existe em `error.context` (um Response).
+    if (!providerMsg && ctx && typeof ctx.text === 'function') {
+      try {
+        providerMsg = nfceProxyErrorText(await ctx.clone().text());
+      } catch {
+        /* corpo ilegível — mantém a mensagem base */
+      }
     }
-    if (!providerMsg && ctx) {
-      providerMsg = ctx?.error || ctx?.message;
+    if (!providerMsg && ctx && typeof ctx.status === 'number') {
+      providerMsg = `HTTP ${ctx.status}`;
     }
     const baseMsg = response.error.message || 'Erro na API NFC-e';
     const finalMsg = providerMsg ? `${baseMsg}: ${providerMsg}` : baseMsg;
@@ -207,6 +211,22 @@ export async function recuperarNFCePorChave(
     action: 'recuperar_por_chave',
     companyId,
     payload: { chave_acesso: chaveAcesso, record_id: recordId ?? null },
+  });
+}
+
+/**
+ * Localiza no emissor, pelo identificador da venda, uma nota cujo retorno se
+ * perdeu e atualiza o registro local. Somente leitura: nunca emite.
+ */
+export async function reconciliarNFCePorExternalId(
+  companyId: string,
+  externalId: string,
+  recordId?: string,
+) {
+  return callNFCeProxy({
+    action: 'reconciliar_por_external_id',
+    companyId,
+    payload: { external_id: externalId, record_id: recordId ?? null },
   });
 }
 

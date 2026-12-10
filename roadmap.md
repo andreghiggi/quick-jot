@@ -1,5 +1,11 @@
 # Roadmap — Retomada ComandaTech
 
+## NFC-e — tela presa em "Consultando" após a cobrança (10/12)
+- [x] Frente de Caixa: tela libera quando a emissão falha sem nota registrada e ao fim de 45 s de espera; nota sem retorno é localizada pela venda (só leitura, sem reemitir). Mesma localização no PDV V2 / Pedido Express.
+- [x] Erro "non-2xx" passa a mostrar o motivo real devolvido pelo serviço fiscal.
+- [ ] Causa da demora/erro na emissão com PinPDV — não confirmada: os registros da produção (VPS) não são acessíveis daqui; depende do motivo que a tela mostrar após o deploy.
+- [ ] Publicar — depende de autorização e da aprovação manual em Production.
+
 ## Perfil Varejo — Gestão Inteligente (02/12)
 - [x] Tipo de negócio (Food / Floricultura / Varejo) no cadastro de lojas do Admin e da Revenda e na tela de Módulos, gravado no banco em uma única ação restrita a Super Admin e revenda dona da loja.
 - [x] Varejo: Frente de Caixa nativo, link `/varejo`, login/título/ícone/cores próprios desde o primeiro quadro, `/` abre no Frente de Caixa e menus sem itens de restaurante.

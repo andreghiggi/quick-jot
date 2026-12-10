@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Loader2, CheckCircle, Receipt, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { NFCE_RECONCILE_MIN_GAP_MS, pendingNfceLookup } from '@/lib/nfcePendingWatch';
 import { useNfceRecordWatch } from '@/hooks/useNfceRecordWatch';
 import {
   consultarNFCe,
+  reconciliarNFCePorExternalId,
   reprocessarNFCe,
   printDanfeFromRecord,
   NFCeRecord,
@@ -49,6 +51,7 @@ export function PDVV2NFCePostSaleDialog({
   const [retryCount, setRetryCount] = useState(0);
   const [countdown, setCountdown] = useState(10);
   const [autoPrinted, setAutoPrinted] = useState(false);
+  const lastReconcileAt = useRef(0);
 
   // Sincroniza estado interno com o registro inicial sempre que o pop-up abrir
   useEffect(() => {
@@ -91,11 +94,23 @@ export function PDVV2NFCePostSaleDialog({
       pollCount++;
       const shouldConsultApi = pollCount % 4 === 1;
 
-      if (shouldConsultApi && record.nfce_id && companyId) {
+      const lookup = pendingNfceLookup(record);
+      if (shouldConsultApi && lookup === 'consult' && companyId) {
         try {
-          await consultarNFCe(companyId, record.nfce_id);
+          await consultarNFCe(companyId, record.nfce_id!);
         } catch (e) {
           console.error('[PDVV2 NFC-e] consult error:', e);
+        }
+      } else if (
+        lookup === 'reconcile' && companyId &&
+        Date.now() - lastReconcileAt.current >= NFCE_RECONCILE_MIN_GAP_MS
+      ) {
+        // Retorno da emissão se perdeu: localiza a nota pela venda (só leitura).
+        lastReconcileAt.current = Date.now();
+        try {
+          await reconciliarNFCePorExternalId(companyId, record.external_id, record.id);
+        } catch (e) {
+          console.error('[PDVV2 NFC-e] reconcile error:', e);
         }
       }
 
