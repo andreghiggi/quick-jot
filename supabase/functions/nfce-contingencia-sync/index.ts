@@ -10,6 +10,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { fiscalFlowBaseFromNfceUrl, resolveNfceApiUrl } from '../_shared/fiscal-api-url.ts'
 import { buildNfceFiscalFields } from '../_shared/nfce-fiscal-fields.ts'
+import { recoverFiscalPayments } from '../_shared/nfce-payments.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -23,24 +24,6 @@ function buildQrcodeUrl(chave: string, ambiente: string): string | null {
     ? `https://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx`
     : `https://www.sefaz.rs.gov.br/NFCE/NFCE-COM.aspx`
   return `${base}?chNFe=${chave}&tpAmb=${ambiente === 'producao' ? '1' : '2'}`
-}
-
-// Extrai NSU/autorização/bandeira do texto livre salvo em pdv_sales.notes
-// (ex.: "NSU:564726288 | Aut 564726288 | PIX | SICREDI"). Best-effort: se
-// não achar NSU+autorização, devolve null e a venda é emitida sem o bloco
-// `tef` detalhado (ainda válida, só sem o rastro de NSU/bandeira).
-function parseTefFromNotes(notes: string | null | undefined, amount: number): Record<string, unknown> | null {
-  if (!notes) return null
-  const nsuMatch = notes.match(/NSU:?\s*(\d{4,})/i)
-  const autMatch = notes.match(/\bAut:?\s*(\d{4,})/i)
-  if (!nsuMatch || !autMatch) return null
-  const upper = notes.toUpperCase()
-  let tipo_pagamento: 'credit' | 'debit' | 'pix' = 'credit'
-  if (upper.includes('PIX')) tipo_pagamento = 'pix'
-  else if (upper.includes('DEBITO') || upper.includes('DÉBITO')) tipo_pagamento = 'debit'
-  const brands = ['VISA', 'MASTERCARD', 'ELO', 'AMEX', 'HIPERCARD', 'SICREDI', 'CABAL', 'BANRICOMPRAS']
-  const bandeira = brands.find((b) => upper.includes(b)) || (tipo_pagamento === 'pix' ? 'PIX' : 'CARTAO')
-  return { nsu: nsuMatch[1], autorizacao: autMatch[1], bandeira, tipo_pagamento, valor: amount }
 }
 
 function pickExternalIdMatch(result: any, externalId: string): any | null {
@@ -366,7 +349,7 @@ Deno.serve(async (req) => {
       const cutoff = new Date(Date.now() - 3 * 60 * 1000).toISOString()
       const { data: candidateSales } = await supabase
         .from('pdv_sales')
-        .select('id, company_id, discount, customer_name, notes, created_at')
+        .select('id, company_id, discount, final_total, customer_name, notes, created_at, payment_method:payment_methods(name, integration_type)')
         .eq('fiscal_mode', 'fiscal')
         .lt('created_at', cutoff)
         .order('created_at', { ascending: false })
@@ -435,16 +418,17 @@ Deno.serve(async (req) => {
               }
             })
 
-            const { data: payments } = await supabase
+            const { data: payments, error: paymentsError } = await supabase
               .from('pdv_sale_payments')
               .select('amount, integration, payment_method_name')
+              .eq('company_id', sale.company_id)
               .eq('sale_id', sale.id)
 
-            const pagamentosSplit = (payments || []).map((p: any) => {
-              const isTef = p.integration === 'tef_pinpad' || p.integration === 'tef_smartpos'
-              if (!isTef) return { tipo: 'cash', valor: Number(p.amount) }
-              const tef = parseTefFromNotes(sale.notes, Number(p.amount))
-              return tef ? { tipo: 'tef', valor: Number(p.amount), tef } : { tipo: 'tef', valor: Number(p.amount) }
+            if (paymentsError) throw paymentsError
+            const method = Array.isArray(sale.payment_method) ? sale.payment_method[0] : sale.payment_method
+            const pagamentosSplit = recoverFiscalPayments({
+              notes: sale.notes, total: Number(sale.final_total), payments: payments || [],
+              methodName: method?.name, integration: method?.integration_type,
             })
 
             const payload = {

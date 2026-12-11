@@ -1,5 +1,14 @@
 # Roadmap — Retomada ComandaTech
 
+## NFC-e PinPDV — XML após aprovação (11/12)
+- [x] Tradução fiscal compartilhada: credenciadora explícita/Fiserv-Bin oficial, bandeiras compostas e PIX sem grupo card; nenhum CNPJ de Multiplus ou fallback de credenciadora inventado.
+- [x] Preservar pagamentos aprovados nas observações da venda, sem alterar cobrança nem criar tabela; Lista e recuperação de órfãs usam a mesma leitura segura e external_id FCX da venda.
+- [x] Tradução/recuperação e regressões verificadas: 462 testes do sistema e 3 testes Deno passaram; tela real isolada mostrou o motivo e liberou após 45s com respostas simuladas, sem cobrança/emissão. Compilação OK.
+- [x] Sicredi no PinPDV disponível para todas as lojas: fallback fiscal quando a credenciadora está ausente/é apenas Multiplus; preserva CNPJ explícito e outras redes identificadas. Ruiva e Terra Viva não usam exclusividade.
+- [ ] Validação real da falha na VPS e implantação: depende de autorização Production, acesso à loja e emissão legítima; nenhum deploy nesta rodada.
+- Timeout SEFAZ de 35 segundos, estratégia de contingência e motor PinPDV/PinPad intactos.
+
+
 ## NFC-e — tela presa em "Consultando" após a cobrança (10/12)
 - [x] Frente de Caixa: tela libera quando a emissão falha sem nota registrada e ao fim de 45 s de espera; nota sem retorno é localizada pela venda (só leitura, sem reemitir). Mesma localização no PDV V2 / Pedido Express.
 - [x] Erro "non-2xx" passa a mostrar o motivo real devolvido pelo serviço fiscal.

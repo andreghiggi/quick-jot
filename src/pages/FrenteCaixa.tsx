@@ -104,6 +104,7 @@ import {
 } from '@/utils/frenteCaixaTefEarlyPrint';
 import { buildNfceFiscalFields } from '@/utils/nfceItemFiscal';
 import { buildPagamentosSplit } from '@/utils/pdvV2MultiPayment';
+import { fiscalPaymentSnapshot } from '../../supabase/functions/_shared/nfce-payments';
 import { resolveFrenteCaixaFiscalMode } from '@/lib/frenteCaixaFiscalRules';
 import { supabase } from '@/integrations/supabase/client';
 import { useCompanyProfile } from '@/hooks/useCompanyProfile';
@@ -1009,6 +1010,11 @@ export default function FrenteCaixa() {
         );
       }
     });
+    // Persist only the fiscal representation after approval; no terminal calls.
+    const fiscalPayments = params.paymentMethodId === '__credit_sale__'
+      ? [{ tipo: 'crediario' as const, valor: params.finalTotal }]
+      : buildPagamentosSplit(params.mpLines);
+    if (fiscalPayments.length) noteParts.push(fiscalPaymentSnapshot(fiscalPayments));
     // Defensive boundary: approved TEF can never be persisted as a pre-sale.
     const fiscalMode = resolveFrenteCaixaFiscalMode(params.fiscalMode, params.mpLines);
     const saleId = await addSale(
@@ -1258,10 +1264,7 @@ export default function FrenteCaixa() {
               valor_frete: 0,
               observacoes: params.customerName ? `Cliente: ${params.customerName}` : undefined,
               destinatario,
-              pagamentos_split:
-                params.paymentMethodId === '__credit_sale__'
-                  ? [{ tipo: 'crediario' as const, valor: params.finalTotal }]
-                  : buildPagamentosSplit(params.mpLines),
+              pagamentos_split: fiscalPayments,
             } as any;
           })()
         : null;

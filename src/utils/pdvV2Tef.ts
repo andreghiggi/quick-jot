@@ -273,6 +273,8 @@ export async function runTefPayment(args: RunTefArgs): Promise<RunTefResult> {
           success: true,
           notesFragment: `TEF SmartPOS: NSU ${statusResult.nsu} | Aut ${statusResult.authorizationCode} | ${statusResult.cardBrand} | ${statusResult.acquirer}${installLabel}${receiptData}${ctrlTag}${spTag}`,
           tefData: {
+            // Fiscal origin only, after approval; terminal requests remain unchanged.
+            provider: 'pinpdv',
             nsu: statusResult.nsu || '',
             autorizacao: statusResult.authorizationCode || '',
             bandeira: statusResult.cardBrand || '',

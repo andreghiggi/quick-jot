@@ -208,11 +208,18 @@ export async function runMultiPayment(args: RunMultiPaymentArgs): Promise<RunMul
 /** Converte linhas resolvidas no formato aceito pelo nfce-proxy (`pagamentos_split`). */
 export function buildPagamentosSplit(
   lines: MultiPaymentResolvedLine[],
-): Array<{ tipo: 'cash' | 'tef' | 'crediario'; valor: number; tef?: NFCeTefData }> {
+): Array<{ tipo: 'cash' | 'tef' | 'crediario' | 'pix' | 'credit' | 'debit'; valor: number; tef?: NFCeTefData }> {
   return lines.map((l) => {
     if (l.integration && l.tef) {
-      return { tipo: 'tef', valor: l.amount, tef: l.tef };
+      return { tipo: 'tef', valor: l.amount, tef: { ...l.tef,
+        provider: l.integration === 'tef_smartpos' ? 'pinpdv' : 'pinpad' } };
     }
-    return { tipo: 'cash', valor: l.amount };
+    // Fiscal translation only; never changes how the payment is collected.
+    const name = l.payment_name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    const tipo = /\bPIX\b/.test(name) ? 'pix'
+      : /CREDIARIO|CREDITO LOJA/.test(name) ? 'crediario'
+      : /DEBITO/.test(name) ? 'debit'
+      : /CREDITO/.test(name) ? 'credit' : 'cash';
+    return { tipo, valor: l.amount };
   });
 }

@@ -53,6 +53,9 @@ export interface NFCeTefData {
   autorizacao: string;
   bandeira: string;
   adquirente?: string;
+  cnpj_adquirente?: string;
+  /** Fiscal origin only; does not alter terminal requests. */
+  provider?: 'pinpdv' | 'pinpad';
   tipo_pagamento: 'credit' | 'debit' | 'pix';
   valor: number;
 }
@@ -70,7 +73,7 @@ export interface NFCeEmitRequest {
    * `tipo` = 'cash' (Dinheiro / não-TEF) ou 'tef' (cartão/PIX via maquininha).
    * Para 'tef', `tef` é obrigatório (NSU/Aut/Bandeira/Adquirente).
    */
-  pagamentos_split?: Array<{ tipo: 'cash' | 'tef'; valor: number; tef?: NFCeTefData }>;
+  pagamentos_split?: Array<{ tipo: 'cash' | 'tef' | 'pix' | 'crediario' | 'credit' | 'debit'; valor: number; tef?: NFCeTefData }>;
   /**
    * Destinatário da NFC-e (opcional). Quando omitido, a nota é emitida como
    * "consumidor não identificado" — comportamento padrão para vendas até R$ 10.000.

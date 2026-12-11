@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { resolveNfceApiUrl } from '../_shared/fiscal-api-url.ts'
+import { applyFiscalPayments, fiscalPaymentObjects } from '../_shared/nfce-payments.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -531,54 +532,7 @@ Deno.serve(async (req) => {
 
     function applyPagamentoSplitToPayload(emitPayload: any): void {
       if (!Array.isArray(emitPayload.pagamentos_split) || emitPayload.pagamentos_split.length === 0) return
-      const tPagMap: Record<string, string> = { credit: '03', debit: '04', pix: '17' }
-      const tBandMap: Record<string, string> = {
-        'VISA': '01', 'MASTERCARD': '02', 'AMEX': '03', 'AMERICAN EXPRESS': '03',
-        'MAESTRO': '02', 'SOROCRED': '04', 'DINERS': '05', 'ELO': '06',
-        'HIPERCARD': '07', 'AURA': '08', 'CABAL': '09',
-      }
-      const cnpjAdquirenteMap: Record<string, string> = {
-        'GETNET': '10440482000154', 'CIELO': '01027058000191', 'STONE': '16501555000157',
-        'REDE': '01425787000104', 'PAGSEGURO': '08561701000101', 'PAGBANK': '08561701000101',
-        'SAFRAPAY': '58160789000128', 'MERCADOPAGO': '10573521000191', 'SUMUP': '18188384000123',
-        'VERO': '01425787000104', 'BANRISUL': '92702067000196', 'SICREDI': '01181521000155',
-      }
-      const pagamentosArr: any[] = []
-      const detPagArr: any[] = []
-      const formasArr: any[] = []
-      for (const linha of emitPayload.pagamentos_split) {
-        const valor = Number(linha.valor || 0)
-        if (valor <= 0) continue
-        const vPagStr = valor.toFixed(2)
-        if (linha.tipo === 'tef' && linha.tef) {
-          const t = linha.tef
-          const tPag = tPagMap[t.tipo_pagamento] || '99'
-          const bandeiraNorm = String(t.bandeira || '').toUpperCase()
-          const adquirenteNorm = String(t.adquirente || '').toUpperCase()
-          const cnpj = cnpjAdquirenteMap[adquirenteNorm] || null
-          const tBand = tBandMap[bandeiraNorm] || '99'
-          pagamentosArr.push({ tPag, vPag: vPagStr, tpIntegra: 1, card: { tpIntegra: '1', CNPJ: cnpj, tBand, cAut: t.autorizacao, NSU: t.nsu } })
-          detPagArr.push({ indPag: '0', tPag, vPag: vPagStr, tpIntegra: '1', card: { tpIntegra: '1', CNPJ: cnpj, tBand, cAut: t.autorizacao, NSU: t.nsu }, CNPJ: cnpj, tBand, cAut: t.autorizacao, NSU: t.nsu })
-          formasArr.push({ forma_pagamento: tPag, valor_pagamento: valor, tipo_integracao: 1, cnpj_credenciadora: cnpj, bandeira_operadora: tBand, numero_autorizacao: t.autorizacao })
-        } else if (linha.tipo === 'pix') {
-          pagamentosArr.push({ tPag: '17', vPag: vPagStr })
-          detPagArr.push({ indPag: '0', tPag: '17', vPag: vPagStr })
-          formasArr.push({ forma_pagamento: '17', valor_pagamento: valor })
-        } else if (linha.tipo === 'crediario') {
-          pagamentosArr.push({ tPag: '05', vPag: vPagStr })
-          detPagArr.push({ indPag: '1', tPag: '05', vPag: vPagStr })
-          formasArr.push({ forma_pagamento: '05', valor_pagamento: valor })
-        } else {
-          pagamentosArr.push({ tPag: '01', vPag: vPagStr })
-          detPagArr.push({ indPag: '0', tPag: '01', vPag: vPagStr })
-          formasArr.push({ forma_pagamento: '01', valor_pagamento: valor })
-        }
-      }
-      delete emitPayload.pagamento
-      emitPayload.pagamentos = pagamentosArr
-      emitPayload.formas_pagamento = formasArr
-      emitPayload.pag = { detPag: detPagArr }
-      emitPayload.detPag = detPagArr
+      applyFiscalPayments(emitPayload, emitPayload.pagamentos_split)
     }
 
     switch (action) {
@@ -751,80 +705,8 @@ Deno.serve(async (req) => {
 
         if (!isCrediarioFinanceiroEmit && payload.tef) {
           const tef = payload.tef
-          const tPagMap: Record<string, string> = {
-            'credit': '03',
-            'debit': '04',
-            'pix': '17',
-          }
-          const tBandMap: Record<string, string> = {
-            'VISA': '01',
-            'MASTERCARD': '02',
-            'AMEX': '03',
-            'AMERICAN EXPRESS': '03',
-            'MAESTRO': '02',
-            'SOROCRED': '04',
-            'DINERS': '05',
-            'ELO': '06',
-            'HIPERCARD': '07',
-            'AURA': '08',
-            'CABAL': '09',
-          }
-          // CNPJ mapping for known acquirers in Brazil
-          const cnpjAdquirenteMap: Record<string, string> = {
-            'GETNET': '10440482000154',
-            'CIELO': '01027058000191',
-            'STONE': '16501555000157',
-            'REDE': '01425787000104',
-            'PAGSEGURO': '08561701000101',
-            'PAGBANK': '08561701000101',
-            'SAFRAPAY': '58160789000128',
-            'MERCADOPAGO': '10573521000191',
-            'SUMUP': '18188384000123',
-            'VERO': '01425787000104',
-            'BANRISUL': '92702067000196',
-            'SICREDI': '01181521000155',
-          }
-          const bandeiraNorm = (tef.bandeira || '').toUpperCase()
-          const adquirenteNorm = (tef.adquirente || '').toUpperCase()
-          const cnpjAdquirente = cnpjAdquirenteMap[adquirenteNorm] || tef.cnpj_adquirente || null
-
-          const pagamentoObj = {
-            tPag: tPagMap[tef.tipo_pagamento] || '99',
-            vPag: Number(tef.valor || 0).toFixed(2),
-            tpIntegra: 1,
-            card: {
-              tpIntegra: '1',
-              CNPJ: cnpjAdquirente,
-              tBand: tBandMap[bandeiraNorm] || '99',
-              cAut: tef.autorizacao,
-              NSU: tef.nsu,
-            }
-          }
-          const formaPagamentoObj = {
-            forma_pagamento: pagamentoObj.tPag,
-            valor_pagamento: Number(tef.valor || 0),
-            tipo_integracao: 1,
-            cnpj_credenciadora: cnpjAdquirente,
-            bandeira_operadora: tBandMap[bandeiraNorm] || '99',
-            numero_autorizacao: tef.autorizacao,
-          }
-          const detPagObj = {
-            indPag: '0',
-            tPag: pagamentoObj.tPag,
-            vPag: Number(tef.valor || 0).toFixed(2),
-            tpIntegra: '1',
-            card: {
-              tpIntegra: '1',
-              CNPJ: cnpjAdquirente,
-              tBand: tBandMap[bandeiraNorm] || '99',
-              cAut: tef.autorizacao,
-              NSU: tef.nsu,
-            },
-            CNPJ: cnpjAdquirente,
-            tBand: tBandMap[bandeiraNorm] || '99',
-            cAut: tef.autorizacao,
-            NSU: tef.nsu,
-          }
+          const { pagamento: pagamentoObj, forma: formaPagamentoObj, detPag: detPagObj } =
+            fiscalPaymentObjects({ tipo: 'tef', valor: Number(tef.valor), tef })
           // Mantém `pagamento` (singular) para todas as lojas — comportamento legado.
           emitPayload.pagamento = pagamentoObj
           // Lancheria da i9 (homologação): a Fiscal Flow ignorou `pagamentos` sozinho e ainda
@@ -869,90 +751,8 @@ Deno.serve(async (req) => {
         // Não altera o fluxo single-payment (continua igual quando ausente).
         // -----------------------------------------------------------------
         if (!isCrediarioFinanceiroEmit && Array.isArray(payload.pagamentos_split) && payload.pagamentos_split.length > 0) {
-          const tPagMap: Record<string, string> = {
-            'credit': '03',
-            'debit': '04',
-            'pix': '17',
-          }
-          const tBandMap: Record<string, string> = {
-            'VISA': '01', 'MASTERCARD': '02', 'AMEX': '03', 'AMERICAN EXPRESS': '03',
-            'MAESTRO': '02', 'SOROCRED': '04', 'DINERS': '05', 'ELO': '06',
-            'HIPERCARD': '07', 'AURA': '08', 'CABAL': '09',
-          }
-          const cnpjAdquirenteMap: Record<string, string> = {
-            'GETNET': '10440482000154', 'CIELO': '01027058000191', 'STONE': '16501555000157',
-            'REDE': '01425787000104', 'PAGSEGURO': '08561701000101', 'PAGBANK': '08561701000101',
-            'SAFRAPAY': '58160789000128', 'MERCADOPAGO': '10573521000191', 'SUMUP': '18188384000123',
-            'VERO': '01425787000104', 'BANRISUL': '92702067000196', 'SICREDI': '01181521000155',
-          }
+          applyPagamentoSplitToPayload(emitPayload)
 
-          const pagamentosArr: any[] = []
-          const detPagArr: any[] = []
-          const formasArr: any[] = []
-
-          for (const linha of payload.pagamentos_split) {
-            const valor = Number(linha.valor || 0)
-            const vPagStr = valor.toFixed(2)
-
-            if (linha.tipo === 'tef' && linha.tef) {
-              const t = linha.tef
-              const tPag = tPagMap[t.tipo_pagamento] || '99'
-              const bandeiraNorm = (t.bandeira || '').toUpperCase()
-              const adquirenteNorm = (t.adquirente || '').toUpperCase()
-              const cnpj = cnpjAdquirenteMap[adquirenteNorm] || null
-              const tBand = tBandMap[bandeiraNorm] || '99'
-              pagamentosArr.push({
-                tPag,
-                vPag: vPagStr,
-                tpIntegra: 1,
-                card: { tpIntegra: '1', CNPJ: cnpj, tBand, cAut: t.autorizacao, NSU: t.nsu },
-              })
-              detPagArr.push({
-                indPag: '0', tPag, vPag: vPagStr, tpIntegra: '1',
-                card: { tpIntegra: '1', CNPJ: cnpj, tBand, cAut: t.autorizacao, NSU: t.nsu },
-                CNPJ: cnpj, tBand, cAut: t.autorizacao, NSU: t.nsu,
-              })
-              formasArr.push({
-                forma_pagamento: tPag,
-                valor_pagamento: valor,
-                tipo_integracao: 1,
-                cnpj_credenciadora: cnpj,
-                bandeira_operadora: tBand,
-                numero_autorizacao: t.autorizacao,
-              })
-            } else if (linha.tipo === 'crediario') {
-              // Venda no crediário — NFC-e da mercadoria com tPag=05
-              // (Crédito Loja). Não há dados de cartão.
-              pagamentosArr.push({ tPag: '05', vPag: vPagStr })
-              detPagArr.push({ indPag: '1', tPag: '05', vPag: vPagStr })
-              formasArr.push({ forma_pagamento: '05', valor_pagamento: valor })
-            } else if (linha.tipo === 'pix') {
-              // PIX manual (fora do TEF) — tPag=17.
-              pagamentosArr.push({ tPag: '17', vPag: vPagStr })
-              detPagArr.push({ indPag: '0', tPag: '17', vPag: vPagStr })
-              formasArr.push({ forma_pagamento: '17', valor_pagamento: valor })
-            } else {
-              // cash / dinheiro
-              pagamentosArr.push({ tPag: '01', vPag: vPagStr })
-              detPagArr.push({ indPag: '0', tPag: '01', vPag: vPagStr })
-              formasArr.push({ forma_pagamento: '01', valor_pagamento: valor })
-            }
-          }
-
-          // Sobrescreve o que o bloco TEF legado eventualmente tenha montado.
-          // IMPORTANTE: a Fiscal Flow, quando recebe `pagamento` (singular),
-          // USA SÓ ELE e ignora todos os arrays — colapsando o split em
-          // um único <detPag>. Testes empíricos (homologação I9, jun/2026)
-          // confirmaram que enviar APENAS os arrays gera múltiplos <detPag>
-          // corretamente. Por isso, no split, removemos o singular.
-          delete emitPayload.pagamento
-          emitPayload.pagamentos = pagamentosArr
-          emitPayload.formas_pagamento = formasArr
-          emitPayload.pag = { detPag: detPagArr }
-          emitPayload.detPag = detPagArr
-
-          console.log('[nfce-proxy] MULTI pagamentos_split (n=' + pagamentosArr.length + '):',
-            JSON.stringify(pagamentosArr))
         }
 
         // -------------------------------------------------------------------
@@ -1452,14 +1252,32 @@ Deno.serve(async (req) => {
             // NFC-e "normal": recarrega NCM/CEST/CFOP/CSOSN/alíquotas do
             // cadastro atual (produto + regra tributária) antes de reenviar.
             try {
+              // Reuse fiscal translation on the SAME persisted note, not a new emission.
+              const beforePayments = JSON.stringify(reprocPayload)
+              reprocPayload = { ...reprocPayload }
+              if (Array.isArray(reprocPayload.pagamentos_split) && reprocPayload.pagamentos_split.length) {
+                applyPagamentoSplitToPayload(reprocPayload)
+              } else if (reprocPayload.tef) {
+                const { pagamento, detPag, forma } = fiscalPaymentObjects({
+                  tipo: 'tef', valor: Number(reprocPayload.tef.valor), tef: reprocPayload.tef,
+                })
+                reprocPayload.pagamento = isI9 ? { ...pagamento, ...forma } : pagamento
+                if (isI9) {
+                  reprocPayload.pagamentos = [pagamento]
+                  reprocPayload.formas_pagamento = [forma]
+                  reprocPayload.pag = { detPag: [detPag] }
+                  reprocPayload.detPag = [detPag]
+                }
+              }
+              const paymentsChanged = JSON.stringify(reprocPayload) !== beforePayments
               const refreshed = await refreshItemFiscalFieldsFromDb(reprocPayload, companyId)
-              if (refreshed.changed) {
+              if (refreshed.changed || paymentsChanged) {
                 reprocPayload = refreshed.payload
                 console.log('[nfce-proxy] Reprocessar: campos fiscais atualizados a partir do cadastro:', refreshed.changes.join(' | '))
                 await supabase.from('nfce_records')
                   .update({
                     request_payload: reprocPayload,
-                    motivo_rejeicao: 'Payload atualizado a partir do cadastro (produto/regra tributária) antes do reprocessamento: ' + refreshed.changes.join(' | '),
+                    motivo_rejeicao: 'Payload atualizado a partir do cadastro (produto/regra tributária) antes do reprocessamento: ' + [...refreshed.changes, ...(paymentsChanged ? ['Pagamentos fiscais normalizados'] : [])].join(' | '),
                     updated_at: new Date().toISOString(),
                   })
                   .eq('id', rec.id)
@@ -1484,6 +1302,7 @@ Deno.serve(async (req) => {
               }
             } catch (e) {
               console.error('[nfce-proxy] Reprocessar: falha ao recarregar campos fiscais:', e)
+              abortReprocessReason = e instanceof Error ? e.message : 'Falha ao preparar dados fiscais para reprocessamento.'
             }
           }
         } catch (e) {

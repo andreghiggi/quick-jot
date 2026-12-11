@@ -77,6 +77,7 @@ import { applyStockMovementOnce } from '@/hooks/useStockMovements';
 import { usePdvSettings } from '@/hooks/usePdvSettings';
 import { FileText } from 'lucide-react';
 import { PDVV2CancelSaleDialog, type CancelSaleTarget } from '@/components/pdv-v2/PDVV2CancelSaleDialog';
+import { recoverFiscalPayments } from '../../supabase/functions/_shared/nfce-payments';
 import { parseTefDataFromNotes, estornarTefPedido, isOrderTefCancelled } from '@/utils/tefOrderActions';
 
 interface SaleRow {
@@ -88,7 +89,7 @@ interface SaleRow {
   notes: string | null;
   pv_numero: number | null;
   fiscal_mode: string | null;
-  payment_method?: { name: string } | null;
+  payment_method?: { name: string; integration_type?: string | null } | null;
   nfce?: {
     id: string;
     status: string;
@@ -385,7 +386,7 @@ export default function FrenteCaixaLista() {
       const { data: sales, error } = await supabase
         .from('pdv_sales')
         .select(
-          'id, created_at, final_total, discount, customer_name, notes, pv_numero, fiscal_mode, payment_method:payment_methods(name)'
+          'id, created_at, final_total, discount, customer_name, notes, pv_numero, fiscal_mode, payment_method:payment_methods(name, integration_type)'
         )
         .eq('company_id', company.id)
         .gte('created_at', from)
@@ -549,9 +550,20 @@ export default function FrenteCaixaLista() {
           ...buildNfceFiscalFields({ product: product as any, taxRule, mercadoEnabled: true, fallbackNcm }),
         };
       });
-      const externalId = `FCX-RETRO-${sale.id}`;
+      const { data: payments, error: payErr } = await supabase
+        .from('pdv_sale_payments')
+        .select('amount, integration, payment_method_name')
+        .eq('company_id', company.id)
+        .eq('sale_id', sale.id);
+      if (payErr) throw payErr;
+      const pagamentos_split = recoverFiscalPayments({
+        notes: sale.notes, total: Number(sale.final_total), payments: payments || [],
+        methodName: sale.payment_method?.name, integration: sale.payment_method?.integration_type,
+      });
+      const externalId = `FCX-${sale.id}`;
       await emitirNFCe(company.id, sale.id, {
         external_id: externalId,
+        pagamentos_split,
         itens: nfceItems,
         valor_desconto: Number(sale.discount) || 0,
         valor_frete: 0,
@@ -561,7 +573,8 @@ export default function FrenteCaixaLista() {
       await supabase
         .from('pdv_sales')
         .update({ fiscal_mode: 'fiscal' } as any)
-        .eq('id', sale.id);
+        .eq('id', sale.id)
+        .eq('company_id', company.id);
       if (pdvSettings.stock_move_on_fiscal_only) {
         (async () => {
           for (const it of saleItems) {
