@@ -11,8 +11,13 @@ Deno.test('PinPad mantém XML fiscal de cartão e aprovação', () => {
   const { pagamento } = fiscalPaymentObjects({ tipo: 'tef', valor: 20, tef });
   if (pagamento.tPag !== '04' || pagamento.card.CNPJ !== '01027058000191' || pagamento.card.cAut !== '456') throw new Error('Dados PinPad divergentes');
 });
-Deno.test('credenciadora desconhecida não é inventada nem enviada nula', () => {
+Deno.test('PinPDV Clover usa Sicredi sem alterar aprovação ou bandeira', () => {
+  const tef = { provider: 'pinpdv' as const, nsu: '123', autorizacao: '456', adquirente: 'Clover', bandeira: 'VISA DEBI', tipo_pagamento: 'debit' as const, valor: 20 };
+  const { pagamento } = fiscalPaymentObjects({ tipo: 'tef', valor: 20, tef });
+  if (pagamento.card.CNPJ !== '01181521000155' || pagamento.card.tBand !== '01' || pagamento.card.cAut !== '456') throw new Error('Tradução Clover divergente');
+});
+Deno.test('credenciadora desconhecida fora do PinPDV não é inventada nem enviada nula', () => {
   let rejected = false;
-  try { fiscalPaymentObjects({ tipo: 'tef', valor: 20, tef: { nsu: '123', autorizacao: '456', bandeira: 'VISA', tipo_pagamento: 'credit', valor: 20 } }); } catch { rejected = true; }
+  try { fiscalPaymentObjects({ tipo: 'tef', valor: 20, tef: { nsu: '123', autorizacao: '456', adquirente: 'Clover', bandeira: 'VISA', tipo_pagamento: 'credit', valor: 20 } }); } catch { rejected = true; }
   if (!rejected) throw new Error('Credenciadora ausente deve exigir conferência');
 });

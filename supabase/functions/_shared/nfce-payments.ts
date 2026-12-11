@@ -20,10 +20,12 @@ export function fiscalAcquirerCnpj(tef: FiscalTef): string | null {
   const explicit = String(tef.cnpj_adquirente || '').replace(/\D/g, '');
   if (/^\d{14}$/.test(explicit)) return explicit;
   const name = normalize(tef.adquirente);
-  // User-confirmed default for PinPDV only; a named acquirer/CNPJ keeps priority.
-  if (tef.provider === 'pinpdv' &&
-      ['', 'UNDEFINED', 'NULL', 'MULTIPLUS', 'MULTIPLUS CARD'].includes(name)) return DEFAULT_PINPDV_ACQUIRER_CNPJ;
-  return acquirers[name] || null;
+  // Explicit CNPJ and recognized acquirers always keep priority.
+  if (acquirers[name]) return acquirers[name];
+  // Clover/First Data and other SmartPOS integrator labels are not fiscal acquirer IDs.
+  // The user-confirmed Sicredi fallback applies only to PinPDV, never to PinPad.
+  if (tef.provider === 'pinpdv') return DEFAULT_PINPDV_ACQUIRER_CNPJ;
+  return null;
 }
 export function fiscalCardBrand(brand: string): string {
   const text = normalize(brand);

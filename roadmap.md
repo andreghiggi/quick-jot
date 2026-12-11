@@ -3,8 +3,9 @@
 ## NFC-e PinPDV — XML após aprovação (11/12)
 - [x] Tradução fiscal compartilhada: credenciadora explícita/Fiserv-Bin oficial, bandeiras compostas e PIX sem grupo card; nenhum CNPJ de Multiplus ou fallback de credenciadora inventado.
 - [x] Preservar pagamentos aprovados nas observações da venda, sem alterar cobrança nem criar tabela; Lista e recuperação de órfãs usam a mesma leitura segura e external_id FCX da venda.
-- [x] Tradução/recuperação e regressões verificadas: 462 testes do sistema e 3 testes Deno passaram; tela real isolada mostrou o motivo e liberou após 45s com respostas simuladas, sem cobrança/emissão. Compilação OK.
+- [x] Tradução/recuperação e regressões verificadas: 468 testes do sistema e 4 testes Deno passaram; tela real isolada mostrou o motivo e liberou após 45s com respostas simuladas, sem cobrança/emissão. Compilação OK.
 - [x] Sicredi no PinPDV disponível para todas as lojas: fallback fiscal quando a credenciadora está ausente/é apenas Multiplus; preserva CNPJ explícito e outras redes identificadas. Ruiva e Terra Viva não usam exclusividade.
+- [x] Clover/First Data e futuros rótulos de integrador no PinPDV usam o fallback Sicredi; CNPJ explícito e credenciadoras reconhecidas continuam prioritários, sem fallback no PinPad e sem alterar cobrança.
 - [ ] Validação real da falha na VPS e implantação: depende de autorização Production, acesso à loja e emissão legítima; nenhum deploy nesta rodada.
 - Timeout SEFAZ de 35 segundos, estratégia de contingência e motor PinPDV/PinPad intactos.
 

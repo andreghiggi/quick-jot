@@ -19,11 +19,15 @@ describe('tradução fiscal sem chamadas de cobrança', () => {
       expect(() => fiscalPaymentObjects({ tipo: 'tef', valor: 20, tef: { ...tef, adquirente } })).toThrow('credenciadora');
     }
   });
-  it('fallback Sicredi é padrão só para PinPDV sem credenciadora, não um piloto de loja', () => {
-    for (const adquirente of ['', 'Multiplus Card', 'undefined']) {
+  it.each(['Clover', 'CLOVER', 'Clover Flex', 'CLOVER MINI', 'First Data', 'FIRSTDATA'])('PinPDV %s usa o fallback fiscal Sicredi', adquirente => {
+    expect(fiscalAcquirerCnpj({ ...tef, provider: 'pinpdv', adquirente })).toBe('01181521000155');
+  });
+  it('fallback Sicredi é padrão só para PinPDV sem identificação fiscal específica, não um piloto de loja', () => {
+    for (const adquirente of ['', 'Multiplus Card', 'undefined', 'integrador futuro']) {
       expect(fiscalAcquirerCnpj({ ...tef, provider: 'pinpdv', adquirente })).toBe('01181521000155');
     }
     expect(fiscalAcquirerCnpj({ ...tef, provider: 'pinpad', adquirente: '' })).toBeNull();
+    expect(fiscalAcquirerCnpj({ ...tef, provider: 'pinpad', adquirente: 'Clover' })).toBeNull();
     expect(fiscalAcquirerCnpj({ ...tef, provider: 'pinpdv', adquirente: 'CIELO' })).toBe('01027058000191');
     expect(fiscalAcquirerCnpj({ ...tef, provider: 'pinpdv', cnpj_adquirente: '01027058000191' })).toBe('01027058000191');
   });
