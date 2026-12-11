@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { resolveNfceApiUrl } from '../_shared/fiscal-api-url.ts'
+import { nfceExternalIdQueryUrl, resolveNfceApiUrl } from '../_shared/fiscal-api-url.ts'
 import { applyFiscalPayments, fiscalPaymentObjects } from '../_shared/nfce-payments.ts'
 
 const corsHeaders = {
@@ -263,10 +263,8 @@ Deno.serve(async (req) => {
     }
 
     async function consultarPorExternalId(extId: string): Promise<{ response: Response, raw: any, data: any | null, source: string }> {
-      const encoded = encodeURIComponent(extId)
       const attempts = [
-        { source: 'listar', url: `${NFCE_API_URL}?external_id=${encoded}` },
-        { source: 'consultar', url: `${FF_BASE_URL}/nfce-api/consultar?external_id=${encoded}` },
+        { source: 'listar', url: nfceExternalIdQueryUrl(NFCE_API_URL, extId) },
       ]
 
       let lastResponse = new Response(null, { status: 404 })

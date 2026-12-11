@@ -1,5 +1,10 @@
 # Roadmap — Retomada ComandaTech
 
+## NFC-e — consulta Fiscal Flow por external_id (11/12)
+- [x] Remover /consultar da reconciliação no proxy e na sincronização automática; filtro external_id compartilhado, sem alterar cobrança, XML, timeout ou cron.
+- [x] 3 testes de rota FCX/CARD e codificação, 4 testes fiscais e 468 testes do sistema passaram; compilação OK, sem chamar emissão/cobrança.
+- [ ] Implantar na VPS e conferir pendências reais — depende do deploy autorizado em Production; sem emissão de teste ou alteração manual de registros.
+
 ## NFC-e PinPDV — XML após aprovação (11/12)
 - [x] Tradução fiscal compartilhada: credenciadora explícita/Fiserv-Bin oficial, bandeiras compostas e PIX sem grupo card; nenhum CNPJ de Multiplus ou fallback de credenciadora inventado.
 - [x] Preservar pagamentos aprovados nas observações da venda, sem alterar cobrança nem criar tabela; Lista e recuperação de órfãs usam a mesma leitura segura e external_id FCX da venda.

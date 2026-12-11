@@ -8,7 +8,7 @@
 // contingência são reconciliadas com a SEFAZ automaticamente.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { fiscalFlowBaseFromNfceUrl, resolveNfceApiUrl } from '../_shared/fiscal-api-url.ts'
+import { nfceExternalIdQueryUrl, resolveNfceApiUrl } from '../_shared/fiscal-api-url.ts'
 import { buildNfceFiscalFields } from '../_shared/nfce-fiscal-fields.ts'
 import { recoverFiscalPayments } from '../_shared/nfce-payments.ts'
 
@@ -133,13 +133,9 @@ Deno.serve(async (req) => {
     let errors = 0
     let reconciled = 0
 
-    const FF_BASE_URL = fiscalFlowBaseFromNfceUrl(NFCE_API_URL)
-
     async function consultarPorExternalId(apiKey: string, externalId: string): Promise<any | null> {
-      const encoded = encodeURIComponent(externalId)
       const attempts = [
-        `${NFCE_API_URL}?external_id=${encoded}`,
-        `${FF_BASE_URL}/nfce-api/consultar?external_id=${encoded}`,
+        nfceExternalIdQueryUrl(NFCE_API_URL, externalId),
       ]
 
       for (const url of attempts) {

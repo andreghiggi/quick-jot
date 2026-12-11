@@ -22,6 +22,11 @@ export function resolveNfceApiUrl(raw?: string | null): string {
   return normalizeBase(env)
 }
 
+/** External IDs are collection filters, never document-id path segments. */
+export function nfceExternalIdQueryUrl(nfceApiUrl: string, externalId: string): string {
+  return `${normalizeBase(nfceApiUrl)}?external_id=${encodeURIComponent(externalId)}`
+}
+
 export function resolveNfeApiUrl(nfeRaw?: string | null, nfceRaw?: string | null): string {
   const nfe = (nfeRaw ?? Deno.env.get('NFE_API_URL') ?? '').trim()
   if (nfe && !isLegacyFiscalUrl(nfe)) return normalizeBase(nfe)
