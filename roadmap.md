@@ -1,5 +1,10 @@
 # Roadmap — Retomada ComandaTech
 
+## Pedidos — atualização automática (13/12)
+- [x] Consulta de segurança a cada 15s independentemente do canal, mantendo escopo da empresa, serialização e estabilidade da tela; atualização ao retornar o foco.
+- [x] 474 testes passaram (6 novos); compilação OK; hook real no navegador recebeu pedidos sem eventos/F5 e sincronizou no foco com respostas controladas, sem gravações reais.
+- [ ] Confirmar operação no notebook do Rei do Açaí — depende de deploy autorizado na VPS e conferência na loja; causa local não confirmada.
+
 ## NFC-e — consulta Fiscal Flow por external_id (11/12)
 - [x] Remover /consultar da reconciliação no proxy e na sincronização automática; filtro external_id compartilhado, sem alterar cobrança, XML, timeout ou cron.
 - [x] 3 testes de rota FCX/CARD e codificação, 4 testes fiscais e 468 testes do sistema passaram; compilação OK, sem chamar emissão/cobrança.

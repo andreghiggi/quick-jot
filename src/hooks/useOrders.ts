@@ -10,6 +10,7 @@ import { buildMenuLink } from '@/utils/menuLink';
 import { useAutoConfirmOrders } from '@/hooks/useAutoConfirmOrders';
 import { checkFloralProfile, floralOrderAction, type StageStatus } from '@/lib/floristFulfillment';
 import { syncFloristOrderStock, type StockLine } from '@/lib/floristStock';
+import { startOrderRefresh } from '@/lib/orderRefresh';
 
 interface UseOrdersOptions {
   companyId?: string | null;
@@ -84,7 +85,6 @@ export function useOrders(options: UseOrdersOptions = {}) {
   const prevPendingCountRef = useRef<number | null>(null);
   const isInitialLoadRef = useRef(true);
   const prevOrdersJsonRef = useRef<string>('');
-  const realtimeReadyRef = useRef(false);
   const fetchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Trava de concorrência: nunca roda mais de uma busca completa ao mesmo tempo.
@@ -262,30 +262,16 @@ export function useOrders(options: UseOrdersOptions = {}) {
           scheduleFetchOrders();
         }
       )
-      .subscribe((status) => {
-        realtimeReadyRef.current = status === 'SUBSCRIBED';
-      });
+      .subscribe();
 
-    // Fallback: poll só se Realtime não estiver conectado (evita carga duplicada no Postgres).
-    const pollInterval = companyId
-      ? window.setInterval(() => {
-          if (!realtimeReadyRef.current) void fetchOrders();
-        }, 15000)
-      : null;
-
-    // Voltar para a aba ou a internet voltar: re-sincroniza na hora.
-    const onWake = () => {
-      if (document.visibilityState === 'visible') scheduleFetchOrders();
-    };
-    document.addEventListener('visibilitychange', onWake);
-    window.addEventListener('online', onWake);
+    // Segurança independente do canal: SUBSCRIBED não garante entrega de eventos.
+    // fetchOrders já serializa consultas; a comparação de dados evita piscadas.
+    const stopRefresh = startOrderRefresh(fetchOrders, scheduleFetchOrders);
 
     return () => {
       if (fetchDebounceRef.current) window.clearTimeout(fetchDebounceRef.current);
-      document.removeEventListener('visibilitychange', onWake);
-      window.removeEventListener('online', onWake);
+      stopRefresh();
       supabase.removeChannel(channel);
-      if (pollInterval) window.clearInterval(pollInterval);
     };
   }, [companyId]);
 

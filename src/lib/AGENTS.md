@@ -1,0 +1,1 @@
+Order safety refresh uses `orderRefresh` independently of realtime status, with teardown on tenant change; callers retain tenant-scoped reads, serialized fetching and unchanged-data deduplication to avoid missed events, parallel requests and flicker.

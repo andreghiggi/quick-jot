@@ -15,6 +15,12 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    date: '13/12/2026',
+    version: '1.76.0-beta',
+    type: 'fix',
+    description: 'Pedidos: atualização automática de segurança a cada 15 segundos, mesmo quando a conexão de avisos aparece como conectada. Ao voltar para a janela, a lista também é conferida automaticamente, preservando pedidos, cobrança e impressão.',
+  },
+  {
     date: '30/11/2026',
     version: '1.76.0-beta',
     type: 'feature',
