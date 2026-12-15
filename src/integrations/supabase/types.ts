@@ -4662,6 +4662,7 @@ export type Database = {
           menu_item: boolean
           name: string
           pdv_item: boolean
+          print_station_id: string | null
           swappable_in_order: boolean
           waiter_item: boolean
         }
@@ -4677,6 +4678,7 @@ export type Database = {
           menu_item?: boolean
           name: string
           pdv_item?: boolean
+          print_station_id?: string | null
           swappable_in_order?: boolean
           waiter_item?: boolean
         }
@@ -4691,6 +4693,7 @@ export type Database = {
           menu_item?: boolean
           name?: string
           pdv_item?: boolean
+          print_station_id?: string | null
           swappable_in_order?: boolean
           waiter_item?: boolean
         }
@@ -4707,6 +4710,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subcategories_print_station_id_fkey"
+            columns: ["print_station_id"]
+            isOneToOne: false
+            referencedRelation: "print_stations"
             referencedColumns: ["id"]
           },
         ]

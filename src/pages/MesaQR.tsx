@@ -1,3 +1,4 @@
+import { groupItemsByStation } from '@/utils/printRouting';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -344,6 +345,7 @@ export default function MesaQR() {
       // — a edge function só insere em print_queue se houver HTML.
       let productionTicketHtml: string | null = null;
       let ticketLabel: string | null = null;
+      let productionTickets: { html: string; stationId: string | null }[] | null = null;
       if (settings.autoPrintProductionTicket && selectedMesa) {
         try {
           // MesaQR é exclusivo da Lancheria I9 (V3) — sempre envia grupos.
@@ -407,10 +409,10 @@ export default function MesaQR() {
             };
           });
 
-          productionTicketHtml = generateProductionTicketHTML({
+          const buildTicket = (ticketItems: typeof productionItems) => generateProductionTicketHTML({
             tabNumber: 0,
             tableNumber: comandaOnly ? 0 : selectedMesa.number,
-            items: productionItems,
+            items: ticketItems,
             createdAt: new Date(),
             paperSize: settings.printerPaperSize,
             referenceLabel: comandaOnly ? `COMANDA ${comandaNumber} (QR)` : `MESA ${selectedMesa.number} (QR)`,
@@ -419,11 +421,24 @@ export default function MesaQR() {
             showReadyTime: true,
             readyOffsetMinutes: computeReadyOffsetMinutes(settings.estimatedWaitTime, 30),
           });
+          productionTicketHtml = buildTicket(productionItems);
           ticketLabel = comandaOnly ? `Comanda ${comandaNumber} (QR)` : `Mesa ${selectedMesa.number} (QR)`;
+          // 2 impressoras: um papel por estação. Com 1 impressora segue o papel único acima.
+          const itemSource = new Map(productionItems.map((p, i) => [p as object, cart[i]]));
+          const stationGroups = await groupItemsByStation(
+            companyId,
+            productionItems,
+            (p) => itemSource.get(p)?.product.category,
+            (p) => (itemSource.get(p)?.product as any)?.subcategoryId,
+          );
+          if (stationGroups.some((g) => g.station_id)) {
+            productionTickets = stationGroups.map((g) => ({ html: buildTicket(g.items), stationId: g.station_id }));
+          }
         } catch (e) {
           console.error('MesaQR production ticket build error:', e);
           productionTicketHtml = null;
           ticketLabel = null;
+          productionTickets = null;
         }
       }
 
@@ -436,6 +451,7 @@ export default function MesaQR() {
           items,
           productionTicketHtml,
           ticketLabel,
+          ...(productionTickets ? { productionTickets } : {}),
         },
       });
       if (error) throw error;

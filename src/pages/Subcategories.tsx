@@ -17,11 +17,16 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { uploadCompressedImage } from '@/utils/imageUtils';
 import { usePdvV2Enabled } from '@/hooks/usePdvV2Enabled';
+import { usePrintStations } from '@/hooks/usePrintStations';
+import { useStoreSettings } from '@/hooks/useStoreSettings';
 
 export default function Subcategories() {
   const { company } = useAuthContext();
   const { profileText } = useCompanyProfile(company?.id);
   const { enabled: pdvV2Enabled } = usePdvV2Enabled(company?.id);
+  const { stations } = usePrintStations(company?.id);
+  const { settings: printSettings } = useStoreSettings({ companyId: company?.id });
+  const multiPrinterEnabled = printSettings.multiPrinterEnabled;
   const { categories } = useCategories({ companyId: company?.id });
   const {
     subcategories,
@@ -228,6 +233,22 @@ export default function Subcategories() {
                           )}
                           {!sub.active && <Badge variant="secondary" className="text-xs">Inativa</Badge>}
                         </div>
+                        {multiPrinterEnabled && stations.length > 0 && (
+                          <Select
+                            value={sub.printStationId && stations.some((s) => s.id === sub.printStationId) ? sub.printStationId : '_inherit'}
+                            onValueChange={(v) => void updateSubcategory(sub.id, { printStationId: v === '_inherit' ? null : v })}
+                          >
+                            <SelectTrigger className="w-[160px] h-8 text-xs mr-1 flex-shrink-0" aria-label={`Impressora de ${sub.name}`}>
+                              <SelectValue placeholder="Impressora" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="_inherit">Herdar da categoria</SelectItem>
+                              {stations.map((s) => (
+                                <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
                         <div className="flex items-center gap-1 flex-shrink-0">
                           <input
                             type="file"

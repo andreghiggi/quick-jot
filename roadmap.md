@@ -1,5 +1,13 @@
 # Roadmap — Retomada ComandaTech
 
+## Impressão — 1 impressora / 2 impressoras (15/12)
+- [x] Escolha em Configurações → Impressão (1 impressora por padrão); estações e seletores de Categorias/Subcategorias só aparecem com 2 impressoras.
+- [x] Divisão do pedido por subcategoria → categoria → impressora principal no Cardápio, Mesa QR, Pedido Express, Garçom e PDV V2; programa de impressão inalterado.
+- [x] Banco: impressora da subcategoria, leitura do vínculo pelo cardápio público, escrita restrita à loja; espelho em `deploy/sql/20261215010000_two_printers_auto.sql`. Lojas que já têm estações ficam em 2 impressoras.
+- [ ] Publicar, aplicar o banco e a função `mesa-public` na VPS — depende de autorização e da aprovação manual em Production.
+- [ ] Teste com duas impressoras físicas numa loja — depende do deploy e de uma loja com as duas impressoras instaladas no Windows.
+- [ ] Reimpressão ao editar pedido (tela de edição) ainda sai em um único papel na impressora principal.
+
 ## Pedidos — atualização automática (13/12)
 - [x] Consulta de segurança a cada 15s independentemente do canal, mantendo escopo da empresa, serialização e estabilidade da tela; atualização ao retornar o foco.
 - [x] 474 testes passaram (6 novos); compilação OK; hook real no navegador recebeu pedidos sem eventos/F5 e sincronizou no foco com respostas controladas, sem gravações reais.

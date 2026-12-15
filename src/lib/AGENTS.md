@@ -1,1 +1,2 @@
 Order safety refresh uses `orderRefresh` independently of realtime status, with teardown on tenant change; callers retain tenant-scoped reads, serialized fetching and unchanged-data deduplication to avoid missed events, parallel requests and flicker.
+Print station routing (store mode flag, subcategory → category → main printer) lives in the pure `printStationRouting` helper and is loaded only through `loadPrintRouting`; single-printer stores must never get a station id, so every production-ticket path groups through it instead of reading station tables directly.

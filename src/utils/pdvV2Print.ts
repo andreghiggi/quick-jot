@@ -36,6 +36,7 @@ interface PrintItem {
   price: number;
   notes?: string;
   categoryId?: string | null;
+  subcategoryId?: string | null;
   /** Adicionais agrupados. Quando presente, recibo V2 e comanda V2
    *  renderizam rótulo do grupo (■ sublinhado) + itens (+ CAPS). 1 grupo
    *  esconde o rótulo. Quando ausente, comportamento legado preservado. */
@@ -721,6 +722,7 @@ export async function printOnlineOrBalcao(payload: PrintPayload) {
       notes: i.notes ?? null,
       groupedOptionals: i.groupedOptionals,
       categoryId: i.categoryId ?? null,
+      subcategoryId: i.subcategoryId ?? null,
     })),
     labelPrefix: `Produção ${label}`,
     ticketBase: {

@@ -1507,6 +1507,27 @@ if errorlevel 1 (
               <CardDescription>{profileText('Imprime automaticamente uma comanda de produção (somente itens, sem preços) junto com o pedido do cardápio')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
+              <div className="space-y-3 border rounded-lg p-4">
+                <Label className="font-semibold">Modo de Impressão</Label>
+                <RadioGroup
+                  value={storeSettings.multiPrinterEnabled ? '2' : '1'}
+                  onValueChange={async (value) => {
+                    await updateSetting('multi_printer_enabled', value === '2' ? 'true' : 'false');
+                  }}
+                  className="flex flex-col sm:flex-row gap-4"
+                >
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="1" id="print-mode-1" />
+                    <Label htmlFor="print-mode-1" className="cursor-pointer">1 impressora</Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="2" id="print-mode-2" />
+                    <Label htmlFor="print-mode-2" className="cursor-pointer">2 impressoras</Label>
+                  </div>
+                </RadioGroup>
+              </div>
+
+              {storeSettings.multiPrinterEnabled && (
               <div className="space-y-4 border rounded-lg p-4 bg-muted/30">
                 <div className="flex items-center justify-between">
                   <h3 className="font-semibold flex items-center gap-2">
@@ -1534,7 +1555,7 @@ if errorlevel 1 (
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Crie estações lógicas (Ex: Cozinha, Bar) e informe o nome exato da impressora compartilhada do Windows em cada uma.
-                  Depois vincule as categorias às estações em Categorias. O download do mapa é apenas um plano B.
+                  Depois escolha a impressora de cada categoria em Categorias e, se precisar, de cada subcategoria em Subcategorias. Itens sem impressora escolhida saem na impressora principal do computador; o recibo sai na primeira estação da lista. O download do mapa é apenas um plano B.
                 </p>
                 <div className="flex gap-2">
                   <Input 
@@ -1574,6 +1595,7 @@ if errorlevel 1 (
                   ))}
                 </div>
               </div>
+              )}
 
               <div className="flex items-center justify-between p-3 border rounded-lg">
                 <div>

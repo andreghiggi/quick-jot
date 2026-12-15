@@ -4,6 +4,15 @@ import {
   type OrderTicketType,
   type PrintLayoutVersion,
 } from '@/utils/printProductionTicket';
+import {
+  MULTI_PRINTER_SETTING_KEY,
+  SINGLE_PRINTER_ROUTING,
+  buildPrintRouting,
+  groupByStation,
+  isMultiPrinterEnabled,
+  resolveStationId,
+  type PrintRouting,
+} from '@/lib/printStationRouting';
 
 export interface ProductionJob {
   station_id: string | null;
@@ -20,48 +29,94 @@ export interface ProductionJob {
 export async function groupItemsByStation<T>(
   companyId: string,
   items: T[],
-  getCategoryName: (item: T) => string | null | undefined
+  getCategoryName: (item: T) => string | null | undefined,
+  getSubcategoryId?: (item: T) => string | null | undefined,
 ): Promise<{ station_id: string | null; items: T[] }[]> {
   if (items.length === 0) return [];
+  const { routing, categoryIdByName } = await loadPrintRouting(companyId);
+  return groupByStation(routing, items, (item) => {
+    const catName = getCategoryName(item);
+    return {
+      categoryId: catName ? categoryIdByName.get(catName) ?? null : null,
+      subcategoryId: getSubcategoryId?.(item) ?? null,
+    };
+  });
+}
+
+export interface LoadedPrintRouting {
+  routing: PrintRouting;
+  stationNameById: Map<string, string>;
+  categoryIdByName: Map<string, string>;
+  /** Recibo: primeira estação cadastrada com 2 impressoras; null com 1 impressora. */
+  receiptStationId: string | null;
+}
+
+/**
+ * Lê o modo de impressão da loja. Com "1 impressora" (padrão) devolve o
+ * roteamento vazio sem consultar estações. Qualquer falha de leitura cai no
+ * mesmo caminho: a comanda nunca deixa de ser enfileirada.
+ */
+export async function loadPrintRouting(companyId: string): Promise<LoadedPrintRouting> {
+  const single = (): LoadedPrintRouting => ({
+    routing: SINGLE_PRINTER_ROUTING,
+    stationNameById: new Map(),
+    categoryIdByName: new Map(),
+    receiptStationId: null,
+  });
   try {
-    const [{ data: mappings }, { data: dbCategories }] = await Promise.all([
+    const { data: flag, error: flagError } = await supabase
+      .from('store_settings')
+      .select('value')
+      .eq('company_id', companyId)
+      .eq('key', MULTI_PRINTER_SETTING_KEY)
+      .limit(1);
+    if (flagError || !isMultiPrinterEnabled(flag?.[0]?.value)) return single();
+
+    const [stations, mappings, subcategories, categories] = await Promise.all([
       supabase
-        .from('category_print_stations' as any)
+        .from('print_stations' as never)
+        .select('id, name')
+        .eq('company_id', companyId)
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('category_print_stations' as never)
         .select('category_id, station_id')
+        .eq('company_id', companyId),
+      supabase
+        .from('subcategories')
+        .select('id, category_id, print_station_id' as never)
         .eq('company_id', companyId),
       supabase.from('categories').select('id, name').eq('company_id', companyId),
     ]);
-
-    if (!mappings || mappings.length === 0) {
-      return [{ station_id: null, items }];
+    if (stations.error || mappings.error || subcategories.error || categories.error) {
+      console.warn('[PrintRouting] Roteamento indisponível; usando impressora principal', {
+        stations: stations.error?.message,
+        mappings: mappings.error?.message,
+        subcategories: subcategories.error?.message,
+        categories: categories.error?.message,
+      });
+      return single();
     }
 
-    const stationByCategoryId: Record<string, string> = {};
-    (mappings as any[]).forEach((m) => {
-      stationByCategoryId[m.category_id] = m.station_id;
-    });
-    const categoryIdByName: Record<string, string> = {};
-    dbCategories?.forEach((c: any) => {
-      categoryIdByName[c.name] = c.id;
-    });
-
-    const groups = new Map<string, T[]>();
-    items.forEach((item) => {
-      const catName = getCategoryName(item);
-      const catId = catName ? categoryIdByName[catName] : undefined;
-      const stationId = catId ? stationByCategoryId[catId] ?? null : null;
-      const key = stationId ?? '__default__';
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(item);
-    });
-
-    return Array.from(groups.entries()).map(([key, groupItems]) => ({
-      station_id: key === '__default__' ? null : key,
-      items: groupItems,
-    }));
+    const stationRows = (stations.data ?? []) as unknown as { id: string; name: string }[];
+    return {
+      routing: buildPrintRouting({
+        enabled: true,
+        stationIds: stationRows.map((s) => s.id),
+        categoryMappings: (mappings.data ?? []) as unknown as { category_id: string; station_id: string }[],
+        subcategories: (subcategories.data ?? []) as unknown as {
+          id: string;
+          category_id: string | null;
+          print_station_id?: string | null;
+        }[],
+      }),
+      stationNameById: new Map(stationRows.map((s) => [s.id, s.name])),
+      categoryIdByName: new Map(((categories.data ?? []) as { id: string; name: string }[]).map((c) => [c.name, c.id])),
+      receiptStationId: stationRows[0]?.id ?? null,
+    };
   } catch (e) {
-    console.error('[PrintRouting] Falha ao agrupar por estação:', e);
-    return [{ station_id: null, items }];
+    console.error('[PrintRouting] Falha ao ler o modo de impressão:', e);
+    return single();
   }
 }
 
@@ -77,21 +132,13 @@ async function enqueueProductionByStationLegacy(
   try {
     const customerLabel = customerName?.trim() || 'Cliente não informado';
     // 1. Fetch category mappings and category settings
-    const [{ data: mappings }, { data: dbCategories }] = await Promise.all([
-      supabase
-        .from('category_print_stations' as any)
-        .select('category_id, station_id')
-        .eq('company_id', companyId),
+    const [{ routing }, { data: dbCategories }] = await Promise.all([
+      loadPrintRouting(companyId),
       supabase
         .from('categories')
         .select('id, name, production_print')
         .eq('company_id', companyId)
     ]);
-
-    const mappingDict: Record<string, string> = {};
-    mappings?.forEach((m: any) => {
-      mappingDict[m.category_id] = m.station_id;
-    });
 
     const categoryMapByName: Record<string, { id: string, production_print: boolean }> = {};
     dbCategories?.forEach(c => {
@@ -108,17 +155,18 @@ async function enqueueProductionByStationLegacy(
     );
 
     // `products` guarda apenas o NOME da categoria; o id vem de `categories`.
-    const productInfo: Record<string, { category: string | null; category_id: string | null }> = {};
+    const productInfo: Record<string, { category: string | null; category_id: string | null; subcategory_id: string | null }> = {};
     if (productIds.length > 0) {
       const { data: prods } = await supabase
         .from('products')
-        .select('id, category')
+        .select('id, category, subcategory_id')
         .in('id', productIds as string[]);
       prods?.forEach((p: any) => {
         const catName = p.category ?? null;
         productInfo[p.id] = {
           category: catName,
           category_id: catName ? (categoryMapByName[catName]?.id ?? null) : null,
+          subcategory_id: p.subcategory_id ?? null,
         };
       });
     }
@@ -146,7 +194,9 @@ async function enqueueProductionByStationLegacy(
         item.category_id ||
         prod?.category_id ||
         categoryInfo?.id;
-      let stationId = categoryId ? mappingDict[categoryId] : null;
+      const subcategoryId =
+        item.subcategoryId || item.subcategory_id || item.product?.subcategoryId || prod?.subcategory_id || null;
+      const stationId = resolveStationId(routing, { categoryId, subcategoryId });
 
       if (stationId) {
         if (!stationGroups[stationId]) stationGroups[stationId] = [];
@@ -286,6 +336,7 @@ export interface RoutablePrintItem {
   description?: string | null;
   groupedOptionals?: { groupName: string; items: string }[];
   categoryId?: string | null;
+  subcategoryId?: string | null;
 }
 
 export interface ProductionTicketBase {
@@ -303,83 +354,8 @@ export interface ProductionTicketBase {
   deliveryAddress?: string | null;
 }
 
-interface PrintStationRow {
-  id: string;
-  name: string;
-}
-
-interface CategoryMapRow {
-  category_id: string;
-  station_id: string;
-}
-
-async function loadRouting(companyId: string) {
-  const [stationsResult, mappingsResult] = await Promise.all([
-    supabase
-      .from('print_stations' as never)
-      .select('id, name')
-      .eq('company_id', companyId),
-    supabase
-      .from('category_print_stations' as never)
-      .select('category_id, station_id')
-      .eq('company_id', companyId),
-  ]);
-
-  // O Garçom não pode deixar de enfileirar quando a loja não usa estações ou
-  // quando o usuário local não tem acesso ao cadastro de roteamento. Nesses
-  // casos, o Auto Printer usa a impressora padrão do Windows.
-  if (stationsResult.error || mappingsResult.error) {
-    console.warn('[PrintRouting] Roteamento indisponível; usando fila geral', {
-      stations: stationsResult.error?.message,
-      mappings: mappingsResult.error?.message,
-    });
-    return {
-      activeStations: [] as PrintStationRow[],
-      categoryToStation: new Map<string, string>(),
-      defaultStation: null as PrintStationRow | null,
-    };
-  }
-
-  const activeStations = (stationsResult.data ?? []) as PrintStationRow[];
-  const categoryToStation = new Map<string, string>();
-  for (const m of (mappingsResult.data ?? []) as CategoryMapRow[]) {
-    categoryToStation.set(m.category_id, m.station_id);
-  }
-  const defaultStation = activeStations[0] ?? null;
-
-  return { activeStations, categoryToStation, defaultStation };
-}
-
-
-function resolveStationId(
-  categoryId: string | null | undefined,
-  categoryToStation: Map<string, string>,
-): string | null {
-  if (categoryId) {
-    const mappedStationId = categoryToStation.get(categoryId);
-    if (mappedStationId) return mappedStationId;
-  }
-  // Mesmo padrão do fluxo legado: categoria sem vínculo explícito segue para
-  // a fila geral e usa a impressora padrão do Windows.
-  return null;
-}
-
-function groupRoutableItemsByStation(
-  items: RoutablePrintItem[],
-  categoryToStation: Map<string, string>,
-): Map<string | null, RoutablePrintItem[]> {
-  const groups = new Map<string | null, RoutablePrintItem[]>();
-  for (const item of items) {
-    const stationId = resolveStationId(item.categoryId, categoryToStation);
-    const list = groups.get(stationId) ?? [];
-    list.push(item);
-    groups.set(stationId, list);
-  }
-  return groups;
-}
-
 function stripCategoryId(item: RoutablePrintItem) {
-  const { categoryId: _c, ...rest } = item;
+  const { categoryId: _c, subcategoryId: _s, ...rest } = item;
   return rest;
 }
 
@@ -393,8 +369,7 @@ async function enqueueProductionByStationParams(params: {
   const { companyId, items, ticketBase, labelPrefix } = params;
   if (!items.length) return 0;
 
-  const { activeStations, categoryToStation } = await loadRouting(companyId);
-  const stationNameById = new Map(activeStations.map((s) => [s.id, s.name]));
+  const { routing, stationNameById } = await loadPrintRouting(companyId);
 
   const insertJob = async (
     stationItems: RoutablePrintItem[],
@@ -422,7 +397,7 @@ async function enqueueProductionByStationParams(params: {
     if (error) throw error;
   };
 
-  if (activeStations.length === 0) {
+  if (!routing.enabled || routing.stationIds.size === 0) {
     const html = generateProductionTicketHTML({
       ...ticketBase,
       items: items.map(stripCategoryId),
@@ -439,9 +414,12 @@ async function enqueueProductionByStationParams(params: {
     return 1;
   }
 
-  const groups = groupRoutableItemsByStation(items, categoryToStation);
+  const groups = groupByStation(routing, items, (i) => ({
+    categoryId: i.categoryId,
+    subcategoryId: i.subcategoryId,
+  }));
   let count = 0;
-  for (const [stationId, stationItems] of groups) {
+  for (const { station_id: stationId, items: stationItems } of groups) {
     if (!stationItems.length) continue;
     const stationLabel = stationId ? (stationNameById.get(stationId) ?? 'Estação') : 'Geral';
     await insertJob(stationItems, stationId, stationLabel);
@@ -450,7 +428,7 @@ async function enqueueProductionByStationParams(params: {
   return count;
 }
 
-/** Recibo completo → primeira estação cadastrada da loja (ou fila geral). */
+/** Recibo completo → com 2 impressoras, primeira estação cadastrada; com 1 impressora, fila geral. */
 export async function enqueueReceiptJob(params: {
   companyId: string;
   html: string;
@@ -459,13 +437,7 @@ export async function enqueueReceiptJob(params: {
 }) {
   const { companyId, html, label, sourceOrderId } = params;
 
-  const { data: stations } = await supabase
-    .from('print_stations' as never)
-    .select('id')
-    .eq('company_id', companyId)
-    .limit(1);
-
-  const receiptStation = (stations as { id: string }[] | null)?.[0]?.id ?? null;
+  const { receiptStationId: receiptStation } = await loadPrintRouting(companyId);
 
   const { error } = await supabase.from('print_queue').insert({
     id: sourceOrderId ?? undefined,

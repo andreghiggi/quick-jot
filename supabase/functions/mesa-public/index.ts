@@ -148,6 +148,12 @@ Deno.serve(async (req) => {
       const items = Array.isArray(payload?.items) ? payload.items : [];
       const productionTicketHtml: string | null = payload?.productionTicketHtml || null;
       const ticketLabel: string | null = payload?.ticketLabel || null;
+      // 2 impressoras: um papel por estação (opcional; sem ele vale o papel único).
+      const productionTickets: { html: string; stationId: string | null }[] = (
+        Array.isArray(payload?.productionTickets) ? payload.productionTickets.slice(0, 10) : []
+      )
+        .filter((t: any) => typeof t?.html === "string" && t.html.length > 0)
+        .map((t: any) => ({ html: t.html as string, stationId: typeof t.stationId === "string" ? t.stationId : null }));
 
       if (!companyId || items.length === 0) {
         return json({ error: "invalid_payload" }, 400);
@@ -335,11 +341,24 @@ Deno.serve(async (req) => {
       }
 
       // Print queue (opcional)
-      if (productionTicketHtml) {
+      const printLabel = ticketLabel || (table ? `Mesa ${table.number} (QR) - Comanda #${tabNumber}` : `Comanda #${tabNumber} (QR)`);
+      if (productionTickets.length > 0) {
+        const { data: stationRows } = await admin.from("print_stations").select("id").eq("company_id", companyId);
+        const validStations = new Set((stationRows ?? []).map((s: any) => s.id));
+        await admin.from("print_queue").insert(
+          productionTickets.map((t) => ({
+            company_id: companyId,
+            html_content: t.html,
+            label: printLabel,
+            station_id: t.stationId && validStations.has(t.stationId) ? t.stationId : null,
+            job_type: "production",
+          })),
+        );
+      } else if (productionTicketHtml) {
         await admin.from("print_queue").insert({
           company_id: companyId,
           html_content: productionTicketHtml,
-          label: ticketLabel || (table ? `Mesa ${table.number} (QR) - Comanda #${tabNumber}` : `Comanda #${tabNumber} (QR)`),
+          label: printLabel,
         });
       }
 

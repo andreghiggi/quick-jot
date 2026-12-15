@@ -1586,7 +1586,8 @@ export function PedidoExpressDialog({ open, onOpenChange }: PedidoExpressDialogP
           const stationGroups = await groupItemsByStation(
             company.id,
             cart,
-            (item) => item.product.category
+            (item) => item.product.category,
+            (item) => (item.product as any).subcategoryId
           );
 
           const jobs = stationGroups

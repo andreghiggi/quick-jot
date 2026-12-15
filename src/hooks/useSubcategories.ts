@@ -14,6 +14,8 @@ export interface Subcategory {
   pdvItem?: boolean;
   waiterItem?: boolean;
   swappableInOrder?: boolean;
+  /** Impressora própria (2 impressoras); vazio = herda da categoria. */
+  printStationId?: string | null;
 }
 
 interface UseSubcategoriesOptions {
@@ -53,6 +55,7 @@ export function useSubcategories(options: UseSubcategoriesOptions = {}) {
         pdvItem: s.pdv_item ?? true,
         waiterItem: s.waiter_item ?? true,
         swappableInOrder: (s as any).swappable_in_order ?? false,
+        printStationId: (s as any).print_station_id ?? null,
       }));
 
       setSubcategories(mapped);
@@ -99,7 +102,7 @@ export function useSubcategories(options: UseSubcategoriesOptions = {}) {
     }
   }
 
-  async function updateSubcategory(id: string, data: Partial<Pick<Subcategory, 'name' | 'imageUrl' | 'active' | 'displayOrder' | 'menuItem' | 'pdvItem' | 'waiterItem' | 'swappableInOrder'>>): Promise<boolean> {
+  async function updateSubcategory(id: string, data: Partial<Pick<Subcategory, 'name' | 'imageUrl' | 'active' | 'displayOrder' | 'menuItem' | 'pdvItem' | 'waiterItem' | 'swappableInOrder' | 'printStationId'>>): Promise<boolean> {
     try {
       const updateData: Record<string, unknown> = {};
       if (data.name !== undefined) updateData.name = data.name;
@@ -110,6 +113,7 @@ export function useSubcategories(options: UseSubcategoriesOptions = {}) {
       if (data.pdvItem !== undefined) updateData.pdv_item = data.pdvItem;
       if (data.waiterItem !== undefined) updateData.waiter_item = data.waiterItem;
       if (data.swappableInOrder !== undefined) updateData.swappable_in_order = data.swappableInOrder;
+      if (data.printStationId !== undefined) updateData.print_station_id = data.printStationId;
 
       const { error } = await supabase
         .from('subcategories')

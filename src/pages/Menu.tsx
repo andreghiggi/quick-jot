@@ -1,3 +1,4 @@
+import { groupItemsByStation } from '@/utils/printRouting';
 import { resolveStoreNeighborhoodNames } from '@/lib/cityNeighborhoodPresets';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { z } from 'zod';
@@ -1701,6 +1702,7 @@ export default function Menu() {
               };
             });
 
+            const cartByProductionItem = new Map(productionItems.map((p, i) => [p as object, cart[i]]));
             const enqueueProduction = async () => {
             if (shouldPrintProduction) {
               try {
@@ -1721,11 +1723,22 @@ export default function Menu() {
                   if (rest.length > 0) floristGroups.push({ items: rest, florist: null });
                 }
                 for (const grp of floristGroups) {
+                // 2 impressoras: divide por estação (subcategoria → categoria).
+                // Com 1 impressora ou destino floral, um único papel sem estação.
+                const stationGroups = grp.florist
+                  ? [{ station_id: null as string | null, items: grp.items }]
+                  : await groupItemsByStation(
+                      company.id,
+                      grp.items,
+                      (p) => cartByProductionItem.get(p)?.product.category,
+                      (p) => (cartByProductionItem.get(p)?.product as any)?.subcategoryId,
+                    );
+                for (const stationGroup of stationGroups) {
                 const productionHtml = generateProductionTicketHTML({
                   florist: grp.florist,
                   tabNumber: newOrder.daily_number || 0,
                   customerName,
-                  items: grp.items,
+                  items: stationGroup.items,
                   createdAt: new Date(),
                   paperSize: settings.printerPaperSize,
                   referenceLabel: `PEDIDO ${(newOrder as any).short_code || '#' + (newOrder.daily_number || newOrder.order_code)}`,
@@ -1751,8 +1764,10 @@ export default function Menu() {
                     html_content: productionHtml,
                     label: `Produção Pedido #${newOrder.daily_number || newOrder.order_code}${grp.florist && grp.florist.total > 1 ? ` (destino ${grp.florist.index}/${grp.florist.total})` : ''}`,
                     job_type: 'production',
-                  });
+                    station_id: stationGroup.station_id,
+                  } as any);
                 if (productionError) throw productionError;
+                }
                 }
               } catch (productionError) {
                 console.error('Erro ao enfileirar comanda de produção:', productionError);

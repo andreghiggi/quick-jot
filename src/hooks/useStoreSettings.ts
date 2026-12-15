@@ -1,3 +1,4 @@
+import { MULTI_PRINTER_SETTING_KEY, isMultiPrinterEnabled } from '@/lib/printStationRouting';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -34,6 +35,7 @@ interface StoreSettings {
   pixCity: string;
   autoPrintProductionTicket: boolean;
   autoConfirmOrders: boolean;
+  multiPrinterEnabled: boolean;
   printLayout: 'v1' | 'v2' | 'v3';
   tefAutoPrintVias: 'none' | 'estabelecimento' | 'ambas';
   freeDeliveryEnabled: boolean;
@@ -120,6 +122,7 @@ export function useStoreSettings(options: UseStoreSettingsOptions = {}) {
     pixCity: '',
     autoPrintProductionTicket: false,
     autoConfirmOrders: false,
+    multiPrinterEnabled: false,
     printLayout: 'v2',
     tefAutoPrintVias: 'ambas',
     freeDeliveryEnabled: false,
@@ -182,6 +185,7 @@ export function useStoreSettings(options: UseStoreSettingsOptions = {}) {
         pixCity: settingsMap['pix_city'] || '',
         autoPrintProductionTicket: settingsMap['auto_print_production_ticket'] === 'true',
         autoConfirmOrders: settingsMap['auto_confirm_orders'] === 'true',
+        multiPrinterEnabled: isMultiPrinterEnabled(settingsMap[MULTI_PRINTER_SETTING_KEY]),
         printLayout: (settingsMap['print_layout'] as 'v1' | 'v2' | 'v3') || 'v2',
         tefAutoPrintVias: ((settingsMap['tef_auto_print_vias'] as 'none' | 'estabelecimento' | 'ambas') || 'ambas'),
         freeDeliveryEnabled: settingsMap['free_delivery_enabled'] === 'true',

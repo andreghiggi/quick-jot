@@ -508,6 +508,7 @@ export default function Waiter() {
             quantity: item.quantity,
             notes: mergedNotes,
             categoryId: categoryId ?? null,
+            subcategoryId: (product as any)?.subcategoryId ?? null,
           };
         });
 

@@ -17,6 +17,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { uploadCompressedImage } from '@/utils/imageUtils';
 import { usePdvV2Enabled } from '@/hooks/usePdvV2Enabled';
 import { usePrintStations } from '@/hooks/usePrintStations';
+import { useStoreSettings } from '@/hooks/useStoreSettings';
 
 export default function Categories() {
   const { company } = useAuthContext();
@@ -25,6 +26,8 @@ export default function Categories() {
   const showProductionPrintToggle = true;
   const { enabled: pdvV2Enabled } = usePdvV2Enabled(company?.id);
   const { stations, categoryMappings, mapCategoryToStation } = usePrintStations(company?.id);
+  const { settings: printSettings } = useStoreSettings({ companyId: company?.id });
+  const multiPrinterEnabled = printSettings.multiPrinterEnabled;
   const {
     categories,
     loading,
@@ -233,14 +236,14 @@ export default function Categories() {
                       </span>
                     )}
                   </div>
-                  {stations.length > 0 && (
+                  {multiPrinterEnabled && stations.length > 0 && (
                     <Select
                       value={categoryMappings[cat.id] ?? '_default'}
                       onValueChange={(v) =>
                         void mapCategoryToStation(cat.id, v === '_default' ? null : v)
                       }
                     >
-                      <SelectTrigger className="w-[130px] h-8 text-xs">
+                      <SelectTrigger className="w-[130px] h-8 text-xs" aria-label={`Impressora de ${cat.name}`}>
                         <SelectValue placeholder="Impressora" />
                       </SelectTrigger>
                       <SelectContent>

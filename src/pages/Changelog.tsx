@@ -15,6 +15,12 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    date: '15/12/2026',
+    version: '1.76.0-beta',
+    type: 'feature',
+    description: 'Impressão: nova escolha "1 impressora" ou "2 impressoras" em Configurações → Impressão. Com 2 impressoras, cada categoria e subcategoria pode ter a sua impressora (por exemplo, lanches na cozinha e bebidas no salão) e o pedido é dividido automaticamente; a subcategoria sem escolha herda a da categoria. Lojas com 1 impressora continuam exatamente como antes. Sem alterações em cobrança, TEF, emissão fiscal ou no programa de impressão.',
+  },
+  {
     date: '13/12/2026',
     version: '1.76.0-beta',
     type: 'fix',
