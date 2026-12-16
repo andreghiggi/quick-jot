@@ -1,5 +1,10 @@
 # Roadmap — Retomada ComandaTech
 
+## Bon Appetit — acesso do cardápio às impressoras (16/12)
+- [x] Preparar e aplicar permissão de leitura de estações limitada à Bon Appetit, com espelho idempotente para VPS; sem alterar programa, recibos ou cobrança.
+- [x] Permissão confirmada por consulta na Lovable Cloud; sete testes de roteamento/acesso passaram, compilação OK e espelho idêntico à alteração aplicada (base histórica; não confirma incidente da VPS).
+- [ ] Aplicar na VPS e confirmar pedido legítimo nas impressoras — depende de autorização Production e acesso à loja. Diagnóstico anterior de RLS não confirmado na VPS; Lovable Cloud já tem leitura pública e não tem estações da Bon Appetit.
+
 ## Impressão — nomenclaturas e seleção (16/12)
 - [x] Renomear para Impressora única / Multi-impressoras e remover Padrão do seletor de Categorias, sem alterar roteamento ou programa de impressão.
 - [x] Navegador confirmou novos nomes, somente estações cadastradas, seleção persistida após recarregar e modo único preservado, com dados simulados; nove testes de regressão passaram.
