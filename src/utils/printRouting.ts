@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { z } from 'zod';
 import {
   generateProductionTicketHTML,
   type OrderTicketType,
@@ -31,9 +32,10 @@ export async function groupItemsByStation<T>(
   items: T[],
   getCategoryName: (item: T) => string | null | undefined,
   getSubcategoryId?: (item: T) => string | null | undefined,
+  publicMenu = false,
 ): Promise<{ station_id: string | null; items: T[] }[]> {
   if (items.length === 0) return [];
-  const { routing, categoryIdByName } = await loadPrintRouting(companyId);
+  const { routing, categoryIdByName } = await loadPrintRouting(companyId, publicMenu);
   return groupByStation(routing, items, (item) => {
     const catName = getCategoryName(item);
     return {
@@ -56,13 +58,40 @@ export interface LoadedPrintRouting {
  * roteamento vazio sem consultar estações. Qualquer falha de leitura cai no
  * mesmo caminho: a comanda nunca deixa de ser enfileirada.
  */
-export async function loadPrintRouting(companyId: string): Promise<LoadedPrintRouting> {
+export async function loadPrintRouting(companyId: string, publicMenu = false): Promise<LoadedPrintRouting> {
   const single = (): LoadedPrintRouting => ({
     routing: SINGLE_PRINTER_ROUTING,
     stationNameById: new Map(),
     categoryIdByName: new Map(),
     receiptStationId: null,
   });
+  // Isolated online-menu reader: one server-side snapshot, without relying on
+  // anonymous SELECT grants for each routing table. Operator paths stay intact.
+  if (publicMenu && companyId === '32b71649-461d-4cb6-b26c-12390b090feb') {
+    const { data, error } = await supabase.rpc('bon_appetit_menu_print_routing' as never, {
+      _company_id: companyId,
+    } as never);
+    if (error) throw new Error(`Não foi possível ler as impressoras do Cardápio Online: ${error.message}`);
+    const snapshot = z.object({
+      enabled: z.boolean(),
+      stations: z.array(z.object({ id: z.string(), name: z.string() })),
+      mappings: z.array(z.object({ category_id: z.string(), station_id: z.string() })),
+      subcategories: z.array(z.object({ id: z.string(), category_id: z.string().nullable(), print_station_id: z.string().nullable() })),
+      categories: z.array(z.object({ id: z.string(), name: z.string() })),
+    }).parse(data);
+    if (!snapshot.enabled) return single();
+    // A failed/missing multi-printer configuration must not silently send all
+    // papers to the Windows default printer. The order is already saved.
+    if (!snapshot.stations.length) throw new Error('Multi-impressoras ativo, mas nenhuma estação está disponível para o Cardápio Online.');
+    return {
+      routing: buildPrintRouting({ enabled: true, stationIds: snapshot.stations.map(s => s.id),
+        categoryMappings: snapshot.mappings.map(m => ({ category_id: m.category_id, station_id: m.station_id })),
+        subcategories: snapshot.subcategories.map(s => ({ id: s.id, category_id: s.category_id, print_station_id: s.print_station_id })) }),
+      stationNameById: new Map(snapshot.stations.map(s => [s.id, s.name])),
+      categoryIdByName: new Map(snapshot.categories.map(c => [c.name, c.id])),
+      receiptStationId: snapshot.stations[0].id,
+    };
+  }
   try {
     const { data: flag, error: flagError } = await supabase
       .from('store_settings')
@@ -434,10 +463,11 @@ export async function enqueueReceiptJob(params: {
   html: string;
   label: string;
   sourceOrderId?: string;
+  publicMenu?: boolean;
 }) {
   const { companyId, html, label, sourceOrderId } = params;
 
-  const { receiptStationId: receiptStation } = await loadPrintRouting(companyId);
+  const { receiptStationId: receiptStation } = await loadPrintRouting(companyId, params.publicMenu);
 
   const { error } = await supabase.from('print_queue').insert({
     id: sourceOrderId ?? undefined,

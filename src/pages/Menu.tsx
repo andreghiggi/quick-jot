@@ -1732,6 +1732,7 @@ export default function Menu() {
                       grp.items,
                       (p) => cartByProductionItem.get(p)?.product.category,
                       (p) => (cartByProductionItem.get(p)?.product as any)?.subcategoryId,
+                      true,
                     );
                 for (const stationGroup of stationGroups) {
                 const productionHtml = generateProductionTicketHTML({
@@ -1771,6 +1772,7 @@ export default function Menu() {
                 }
               } catch (productionError) {
                 console.error('Erro ao enfileirar comanda de produção:', productionError);
+                if (company.id === BON_APPETIT_ID) toast.error('Pedido criado, mas a comanda não foi enviada para impressão. Avise a loja.');
               }
             }
             };
@@ -1797,6 +1799,7 @@ export default function Menu() {
                 ].filter(Boolean).join(' | ');
                 await printOnlyReceipt({
                   companyId: company.id,
+                  publicMenu: true,
                   sourceOrderId: newOrder.id,
                   orderCode: (newOrder as any).order_code || '',
                   dailyNumber: newOrder.daily_number || 0,

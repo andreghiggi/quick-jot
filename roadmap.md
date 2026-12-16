@@ -1,5 +1,10 @@
 # Roadmap — Retomada ComandaTech
 
+## Bon Appetit — somente Cardápio Online (16/12, segunda correção)
+- [x] Isolar leitor público do roteamento em uma consulta somente de metadados da Bon Appetit; preservar estações, regra do recibo, Garçom, Express, programa e impressão manual.
+- [x] 18 testes direcionados e 494 testes do sistema passaram; navegador confirmou consulta real sem login (outra empresa negada) e, com respostas controladas, divisão cozinha/balcão, recibo e falha sem desvio silencioso. Compilação OK; espelho final idêntico à migração aplicada. Nenhum pedido ou impressão real criado.
+- [ ] Implantar consulta e código na VPS e validar pedido legítimo — depende de aprovação manual Production e impressoras da loja; causa específica da VPS ainda não confirmada.
+
 ## Bon Appetit — acesso do cardápio às impressoras (16/12)
 - [x] Preparar e aplicar permissão de leitura de estações limitada à Bon Appetit, com espelho idempotente para VPS; sem alterar programa, recibos ou cobrança.
 - [x] Permissão confirmada por consulta na Lovable Cloud; sete testes de roteamento/acesso passaram, compilação OK e espelho idêntico à alteração aplicada (base histórica; não confirma incidente da VPS).

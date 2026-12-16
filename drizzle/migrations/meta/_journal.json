@@ -92,6 +92,20 @@
       "when": 1797460574739,
       "tag": "0012_bon_appetit_public_printer_read",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797462337169,
+      "tag": "0013_bon_appetit_menu_routing_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797462468199,
+      "tag": "0014_bon_menu_routing_preserve_subcategories",
+      "breakpoints": true
     }
   ]
 }

@@ -5518,6 +5518,10 @@ export type Database = {
         Args: { _company_id: string; _name: string }
         Returns: string
       }
+      bon_appetit_menu_print_routing: {
+        Args: { _company_id: string }
+        Returns: Json
+      }
       cancel_comanda_charge: {
         Args: { _charge_id: string }
         Returns: undefined

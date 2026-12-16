@@ -75,6 +75,8 @@ export function renderFloristItemReceiptHTML(d: import('@/lib/floristDestination
 interface PrintPayload {
   companyId: string;
   sourceOrderId?: string;
+  /** Opt-in only from the online menu; operator printing keeps its own reads. */
+  publicMenu?: boolean;
   orderCode: string;
   dailyNumber: number;
   shortCode?: string;
@@ -756,6 +758,7 @@ export async function printOnlyReceipt(payload: PrintPayload) {
     html: buildReceiptHTMLForCompany(payload),
     label: `Recibo ${label}`,
     sourceOrderId: payload.sourceOrderId,
+    publicMenu: payload.publicMenu,
   });
 }
 
