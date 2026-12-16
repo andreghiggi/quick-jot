@@ -45,10 +45,10 @@ beforeEach(() => {
   mock.jobs.length = 0;
 });
 
-describe('Cardápio Online Bon Appetit — leitor público isolado', () => {
+describe('Cardápio Online e Mesa QR — leitor público por empresa', () => {
   it('divide lanches na cozinha e bebidas no balcão sem SELECT público das tabelas', async () => {
     expect(await group()).toEqual([{ station_id: 'cozinha', items: [burger] }, { station_id: 'balcao', items: [drink] }]);
-    expect(mock.rpc).toHaveBeenCalledWith('bon_appetit_menu_print_routing', { _company_id: BON });
+    expect(mock.rpc).toHaveBeenCalledWith('get_menu_print_routing', { _company_id: BON });
     expect(mock.reads).toEqual([]);
   });
 
@@ -93,11 +93,13 @@ describe('Cardápio Online Bon Appetit — leitor público isolado', () => {
     expect(mock.jobs).toEqual([]);
   });
 
-  it('multi-impressoras sem estações não envia recibo à impressora errada', async () => {
+  it('multi-impressoras sem estações conserva comanda única e recibo na principal', async () => {
     mock.rpc.mockResolvedValue({ data: { ...snapshot(), stations: [] }, error: null });
-    await expect(printOnlyReceipt({ companyId: BON, publicMenu: true, orderCode: 'AB7CAE',
-      dailyNumber: 1, customerName: 'Cliente', items: [], total: 20 })).rejects.toThrow('nenhuma estação');
-    expect(mock.jobs).toEqual([]);
+    expect(await group()).toEqual([{ station_id: null, items: [burger, drink] }]);
+    await printOnlyReceipt({ companyId: BON, publicMenu: true, orderCode: 'AB7CAE',
+      dailyNumber: 1, customerName: 'Cliente', items: [], total: 20 });
+    expect(mock.jobs).toHaveLength(1);
+    expect(mock.jobs[0]).toMatchObject({ station_id: null, job_type: 'receipt' });
   });
 
   it('retorno incompleto não degrada para impressão geral', async () => {
@@ -112,9 +114,34 @@ describe('Cardápio Online Bon Appetit — leitor público isolado', () => {
     expect(mock.reads).toContain('print_stations');
   });
 
-  it('outras lojas mantêm o leitor anterior mesmo no Cardápio Online', async () => {
+  it('qualquer outra loja usa o snapshot público com seu próprio identificador', async () => {
     expect((await loadPrintRouting('outra-loja', true)).receiptStationId).toBe('balcao');
-    expect(mock.rpc).not.toHaveBeenCalled();
-    expect(mock.reads).toContain('category_print_stations');
+    expect(mock.rpc).toHaveBeenCalledWith('get_menu_print_routing', { _company_id: 'outra-loja' });
+    expect(mock.reads).toEqual([]);
+  });
+
+  it('leituras consecutivas não reutilizam os destinos de outra empresa', async () => {
+    mock.rpc.mockImplementation(async (_name, args) => ({ data: args._company_id === BON
+      ? snapshot() : { ...snapshot(), stations: [{ id: 'loja-b', name: 'Loja B' }],
+        mappings: [{ category_id: 'lanches', station_id: 'loja-b' }], subcategories: [] }, error: null }));
+    expect((await loadPrintRouting(BON, true)).receiptStationId).toBe('balcao');
+    expect(await groupItemsByStation('outra-loja', [burger], i => i.category, i => i.sub, true))
+      .toEqual([{ station_id: 'loja-b', items: [burger] }]);
+    expect((await loadPrintRouting(BON, true)).receiptStationId).toBe('balcao');
+  });
+
+  it('categoria sem vínculo usa a principal, sem perder os itens', async () => {
+    const unmapped = { ...burger, category: 'Sem vínculo' };
+    expect(await group([unmapped, drink])).toEqual([
+      { station_id: null, items: [unmapped] }, { station_id: 'balcao', items: [drink] },
+    ]);
+  });
+
+  it('falha no snapshot não enfileira recibo na impressora principal', async () => {
+    mock.rpc.mockResolvedValue({ data: null, error: { message: 'connection failed' } });
+    await expect(printOnlyReceipt({ companyId: 'outra-loja', publicMenu: true,
+      orderCode: 'AB7CAE', dailyNumber: 1, customerName: 'Cliente', items: [], total: 20 }))
+      .rejects.toThrow('Não foi possível ler as impressoras');
+    expect(mock.jobs).toEqual([]);
   });
 });

@@ -346,6 +346,7 @@ export default function MesaQR() {
       let productionTicketHtml: string | null = null;
       let ticketLabel: string | null = null;
       let productionTickets: { html: string; stationId: string | null }[] | null = null;
+      let productionPreparationFailed = false;
       if (settings.autoPrintProductionTicket && selectedMesa) {
         try {
           // MesaQR é exclusivo da Lancheria I9 (V3) — sempre envia grupos.
@@ -430,12 +431,14 @@ export default function MesaQR() {
             productionItems,
             (p) => itemSource.get(p)?.product.category,
             (p) => (itemSource.get(p)?.product as any)?.subcategoryId,
+            true,
           );
           if (stationGroups.some((g) => g.station_id)) {
             productionTickets = stationGroups.map((g) => ({ html: buildTicket(g.items), stationId: g.station_id }));
           }
         } catch (e) {
           console.error('MesaQR production ticket build error:', e);
+          productionPreparationFailed = true;
           productionTicketHtml = null;
           ticketLabel = null;
           productionTickets = null;
@@ -460,6 +463,9 @@ export default function MesaQR() {
         return;
       }
       if (data?.error) throw new Error(data.error);
+      if (productionPreparationFailed) {
+        toast.error('Pedido criado, mas a comanda não foi enviada para impressão. Avise o garçom.');
+      }
       setSuccessInfo({ tabNumber: comandaCards && comandaNumber ? comandaNumber : data.tabNumber, tableNumber: data.tableNumber });
       setCart([]);
       setCartOpen(false);

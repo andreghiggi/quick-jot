@@ -1772,7 +1772,7 @@ export default function Menu() {
                 }
               } catch (productionError) {
                 console.error('Erro ao enfileirar comanda de produção:', productionError);
-                if (company.id === BON_APPETIT_ID) toast.error('Pedido criado, mas a comanda não foi enviada para impressão. Avise a loja.');
+                toast.error('Pedido criado, mas a comanda não foi enviada para impressão. Avise a loja.');
               }
             }
             };

@@ -54,9 +54,9 @@ export interface LoadedPrintRouting {
 }
 
 /**
- * Lê o modo de impressão da loja. Com "1 impressora" (padrão) devolve o
- * roteamento vazio sem consultar estações. Qualquer falha de leitura cai no
- * mesmo caminho: a comanda nunca deixa de ser enfileirada.
+ * Lê o modo da loja. Canais públicos usam um snapshot seguro por empresa.
+ * Modo único ou ausência confirmada de estações usam a impressora principal;
+ * falhas do snapshot público são propagadas para não desviar os documentos.
  */
 export async function loadPrintRouting(companyId: string, publicMenu = false): Promise<LoadedPrintRouting> {
   const single = (): LoadedPrintRouting => ({
@@ -65,12 +65,12 @@ export async function loadPrintRouting(companyId: string, publicMenu = false): P
     categoryIdByName: new Map(),
     receiptStationId: null,
   });
-  // Isolated online-menu reader: one server-side snapshot, without relying on
-  // anonymous SELECT grants for each routing table. Operator paths stay intact.
-  if (publicMenu && companyId === '32b71649-461d-4cb6-b26c-12390b090feb') {
-    const { data, error } = await supabase.rpc('bon_appetit_menu_print_routing' as never, {
+  // One opt-in, company-scoped snapshot for all public order channels.
+  // Authenticated operator paths keep their existing reads.
+  if (publicMenu) {
+    const { data, error } = await supabase.rpc('get_menu_print_routing', {
       _company_id: companyId,
-    } as never);
+    });
     if (error) throw new Error(`Não foi possível ler as impressoras do Cardápio Online: ${error.message}`);
     const snapshot = z.object({
       enabled: z.boolean(),
@@ -79,10 +79,9 @@ export async function loadPrintRouting(companyId: string, publicMenu = false): P
       subcategories: z.array(z.object({ id: z.string(), category_id: z.string().nullable(), print_station_id: z.string().nullable() })),
       categories: z.array(z.object({ id: z.string(), name: z.string() })),
     }).parse(data);
-    if (!snapshot.enabled) return single();
-    // A failed/missing multi-printer configuration must not silently send all
-    // papers to the Windows default printer. The order is already saved.
-    if (!snapshot.stations.length) throw new Error('Multi-impressoras ativo, mas nenhuma estação está disponível para o Cardápio Online.');
+    // Confirmed empty setup is safe to use the principal printer. A failed
+    // read is not an empty setup and must never take this fallback.
+    if (!snapshot.enabled || !snapshot.stations.length) return single();
     return {
       routing: buildPrintRouting({ enabled: true, stationIds: snapshot.stations.map(s => s.id),
         categoryMappings: snapshot.mappings.map(m => ({ category_id: m.category_id, station_id: m.station_id })),

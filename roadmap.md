@@ -1,5 +1,11 @@
 # Roadmap — Retomada ComandaTech
 
+## Multi-impressoras — liberação por configuração (16/12)
+- [x] Generalizar consulta pública segura no Cardápio Online e Mesa QR, respeitando empresa e opção ativa, sem alterar Garçom/Express, impressão manual ou programa.
+- [x] Sem estações, usar impressora principal; em erro de leitura, informar falha sem desviar documentos silenciosamente. QR salva o pedido e avisa o cliente se a preparação da comanda falhar.
+- [x] 500 testes passaram; navegador verificou consulta real sem login de empresas distintas (modo desativado na base histórica) e, com respostas controladas, divisão/recibo em outra loja, ausência de estações e falha sem desvio. Consulta aplicada na Lovable Cloud e espelho VPS preparado; nenhum pedido ou impressão real criado.
+- [ ] Implantar banco e código na VPS e validar impressão física — depende de aprovação Production e equipamentos da loja.
+
 ## Bon Appetit — somente Cardápio Online (16/12, segunda correção)
 - [x] Isolar leitor público do roteamento em uma consulta somente de metadados da Bon Appetit; preservar estações, regra do recibo, Garçom, Express, programa e impressão manual.
 - [x] 18 testes direcionados e 494 testes do sistema passaram; navegador confirmou consulta real sem login (outra empresa negada) e, com respostas controladas, divisão cozinha/balcão, recibo e falha sem desvio silencioso. Compilação OK; espelho final idêntico à migração aplicada. Nenhum pedido ou impressão real criado.

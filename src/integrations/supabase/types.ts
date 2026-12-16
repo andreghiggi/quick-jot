@@ -5580,6 +5580,7 @@ export type Database = {
         Args: { _company_id: string }
         Returns: string
       }
+      get_menu_print_routing: { Args: { _company_id: string }; Returns: Json }
       get_next_daily_order_number: {
         Args: Record<PropertyKey, never>
         Returns: number
