@@ -24,7 +24,7 @@ export default function Subcategories() {
   const { company } = useAuthContext();
   const { profileText } = useCompanyProfile(company?.id);
   const { enabled: pdvV2Enabled } = usePdvV2Enabled(company?.id);
-  const { stations } = usePrintStations(company?.id);
+  const { stations, loading: stationsLoading } = usePrintStations(company?.id);
   const { settings: printSettings } = useStoreSettings({ companyId: company?.id });
   const multiPrinterEnabled = printSettings.multiPrinterEnabled;
   const { categories } = useCategories({ companyId: company?.id });
@@ -142,6 +142,12 @@ export default function Subcategories() {
             <p className="text-sm text-muted-foreground">{profileText('Gerencie as subcategorias associadas às categorias do cardápio')}</p>
           </div>
         </div>
+
+        {multiPrinterEnabled && !stationsLoading && stations.length === 0 && (
+          <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">
+            O modo 2 impressoras está ativo. Cadastre as estações em Configurações → Impressão para escolher a impressora de cada subcategoria. Sem escolha própria, a subcategoria herda a impressora da categoria.
+          </p>
+        )}
 
         {/* Category filter */}
         {categories.length > 1 && (

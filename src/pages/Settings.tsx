@@ -1432,7 +1432,7 @@ if errorlevel 1 (
           </Card>
 
           {/* Layout Selection — Super Admin Only */}
-          {isSuperAdmin && (
+          {isSuperAdmin() && (
             <Card className="border-primary/40">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">

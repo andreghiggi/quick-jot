@@ -25,7 +25,7 @@ export default function Categories() {
   const showPrintDescriptionToggle = true;
   const showProductionPrintToggle = true;
   const { enabled: pdvV2Enabled } = usePdvV2Enabled(company?.id);
-  const { stations, categoryMappings, mapCategoryToStation } = usePrintStations(company?.id);
+  const { stations, loading: stationsLoading, categoryMappings, mapCategoryToStation } = usePrintStations(company?.id);
   const { settings: printSettings } = useStoreSettings({ companyId: company?.id });
   const multiPrinterEnabled = printSettings.multiPrinterEnabled;
   const {
@@ -69,6 +69,12 @@ export default function Categories() {
             <p className="text-sm text-muted-foreground">{profileText('Gerencie as categorias do seu cardápio')}</p>
           </div>
         </div>
+
+        {multiPrinterEnabled && !stationsLoading && stations.length === 0 && (
+          <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">
+            O modo 2 impressoras está ativo. Cadastre as estações em Configurações → Impressão para escolher a impressora de cada categoria.
+          </p>
+        )}
 
         <Card>
           <CardHeader>

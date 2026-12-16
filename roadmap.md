@@ -1,5 +1,10 @@
 # Roadmap — Retomada ComandaTech
 
+## Impressão — correções de configuração (16/12)
+- [x] Corrigir a avaliação do papel Admin Master no layout e orientar Categorias/Subcategorias quando faltarem estações no modo 2 impressoras.
+- [x] Nove testes passaram; navegador confirmou layout exclusivo do Admin Master, avisos sem estações, seletores com estação e ausência dos recursos em 1 impressora, com respostas controladas e sem alterar lojas reais.
+- [ ] Disponibilizar na VPS — depende de autorização e aprovação manual em Production.
+
 ## Impressão — 1 impressora / 2 impressoras (15/12)
 - [x] Escolha em Configurações → Impressão (1 impressora por padrão); estações e seletores de Categorias/Subcategorias só aparecem com 2 impressoras.
 - [x] Divisão do pedido por subcategoria → categoria → impressora principal no Cardápio, Mesa QR, Pedido Express, Garçom e PDV V2; programa de impressão inalterado.
