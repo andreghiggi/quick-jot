@@ -145,7 +145,7 @@ export default function Subcategories() {
 
         {multiPrinterEnabled && !stationsLoading && stations.length === 0 && (
           <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">
-            O modo 2 impressoras está ativo. Cadastre as estações em Configurações → Impressão para escolher a impressora de cada subcategoria. Sem escolha própria, a subcategoria herda a impressora da categoria.
+            O modo Multi-impressoras está ativo. Cadastre as estações em Configurações → Impressão para escolher a impressora de cada subcategoria. Sem escolha própria, a subcategoria herda a impressora da categoria.
           </p>
         )}
 

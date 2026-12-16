@@ -1518,11 +1518,11 @@ if errorlevel 1 (
                 >
                   <div className="flex items-center gap-2">
                     <RadioGroupItem value="1" id="print-mode-1" />
-                    <Label htmlFor="print-mode-1" className="cursor-pointer">1 impressora</Label>
+                    <Label htmlFor="print-mode-1" className="cursor-pointer">Impressora única</Label>
                   </div>
                   <div className="flex items-center gap-2">
                     <RadioGroupItem value="2" id="print-mode-2" />
-                    <Label htmlFor="print-mode-2" className="cursor-pointer">2 impressoras</Label>
+                    <Label htmlFor="print-mode-2" className="cursor-pointer">Multi-impressoras</Label>
                   </div>
                 </RadioGroup>
               </div>

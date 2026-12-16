@@ -72,7 +72,7 @@ export default function Categories() {
 
         {multiPrinterEnabled && !stationsLoading && stations.length === 0 && (
           <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">
-            O modo 2 impressoras está ativo. Cadastre as estações em Configurações → Impressão para escolher a impressora de cada categoria.
+            O modo Multi-impressoras está ativo. Cadastre as estações em Configurações → Impressão para escolher a impressora de cada categoria.
           </p>
         )}
 
@@ -244,16 +244,15 @@ export default function Categories() {
                   </div>
                   {multiPrinterEnabled && stations.length > 0 && (
                     <Select
-                      value={categoryMappings[cat.id] ?? '_default'}
+                      value={stations.some((s) => s.id === categoryMappings[cat.id] && (s as { active?: boolean }).active !== false) ? categoryMappings[cat.id] : ''}
                       onValueChange={(v) =>
-                        void mapCategoryToStation(cat.id, v === '_default' ? null : v)
+                        void mapCategoryToStation(cat.id, v)
                       }
                     >
                       <SelectTrigger className="w-[130px] h-8 text-xs" aria-label={`Impressora de ${cat.name}`}>
-                        <SelectValue placeholder="Impressora" />
+                        <SelectValue placeholder="Selecione a impressora" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="_default">Padrão</SelectItem>
                         {stations.filter((s) => (s as { active?: boolean }).active !== false).map((s) => (
                           <SelectItem key={s.id} value={s.id}>
                             {s.name}

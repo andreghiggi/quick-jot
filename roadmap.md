@@ -1,5 +1,10 @@
 # Roadmap — Retomada ComandaTech
 
+## Impressão — nomenclaturas e seleção (16/12)
+- [x] Renomear para Impressora única / Multi-impressoras e remover Padrão do seletor de Categorias, sem alterar roteamento ou programa de impressão.
+- [x] Navegador confirmou novos nomes, somente estações cadastradas, seleção persistida após recarregar e modo único preservado, com dados simulados; nove testes de regressão passaram.
+- [ ] Disponibilizar na VPS — depende de autorização e aprovação manual em Production.
+
 ## Impressão — correções de configuração (16/12)
 - [x] Corrigir a avaliação do papel Admin Master no layout e orientar Categorias/Subcategorias quando faltarem estações no modo 2 impressoras.
 - [x] Nove testes passaram; navegador confirmou layout exclusivo do Admin Master, avisos sem estações, seletores com estação e ausência dos recursos em 1 impressora, com respostas controladas e sem alterar lojas reais.
