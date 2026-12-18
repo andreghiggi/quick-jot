@@ -25,6 +25,7 @@ import { enqueueOrderEditPrints } from '@/utils/printRouting';
 import { computeReadyOffsetMinutes } from '@/utils/estimatedReadyOffset';
 import { stripDescMarkers, extractPaymentName } from '@/utils/orderNotesDisplay';
 import { cn } from '@/lib/utils';
+import { resolveOrderDisplayCode } from '@/lib/orderDisplayCode';
 import { useCustomerAddresses, CustomerAddress } from '@/hooks/useCustomerAddresses';
 import { CustomerAddressPicker } from '@/components/menu/CustomerAddressPicker';
 import { FrenteCaixaCustomerDialog } from '@/components/frente-caixa/FrenteCaixaCustomerDialog';
@@ -508,7 +509,7 @@ export function OrderEditDialog({
       items,
       createdAt: new Date(),
       paperSize,
-      referenceLabel: `ALTERAÇÃO PEDIDO ${order.shortCode || '#' + (order.orderCode || order.dailyNumber)}`,
+      referenceLabel: `ALTERAÇÃO PEDIDO #${resolveOrderDisplayCode(order)}`,
       layout: storeSettings.printLayout,
       orderType: order.origin === 'mesa'
         ? 'table'
@@ -548,7 +549,7 @@ export function OrderEditDialog({
       day: '2-digit', month: '2-digit', year: 'numeric',
       hour: '2-digit', minute: '2-digit',
     });
-    const orderNum = order.orderCode || order.dailyNumber;
+    const orderNum = resolveOrderDisplayCode(order);
 
     // V2 (recibo editado): rótulo de grupo com ■ sublinhado, endereço
     // invertido e adicionais com valor. Ativo para todas as lojas com
@@ -991,7 +992,7 @@ export function OrderEditDialog({
           getCategoryName: (it) => productOf(it)?.category ?? null,
           getSubcategoryId: (it) => productOf(it)?.subcategoryId ?? null,
           buildProductionHtml: (items) => buildDeltaProductionHtml(items, []),
-          productionLabel: `EDIÇÃO ${order.customerName} #${order.orderCode || order.dailyNumber}`,
+          productionLabel: `EDIÇÃO ${order.customerName} #${resolveOrderDisplayCode(order)}`,
           receipt: shouldReprintReceipt
             ? {
                 html: buildUpdatedReceiptHtml(working, {
@@ -999,7 +1000,7 @@ export function OrderEditDialog({
                   notes: newNotes,
                   deliveryFee: newDeliveryFee,
                 }),
-                label: `RECIBO EDITADO #${order.orderCode || order.dailyNumber}`,
+                label: `RECIBO EDITADO #${resolveOrderDisplayCode(order)}`,
               }
             : null,
         });
@@ -1027,7 +1028,7 @@ export function OrderEditDialog({
       <DialogContent className="max-w-3xl h-[92dvh] flex flex-col">
         <DialogHeader>
           <DialogTitle>
-            Editar Pedido #{order.orderCode || order.dailyNumber}
+            Editar Pedido #{resolveOrderDisplayCode(order)}
           </DialogTitle>
         </DialogHeader>
 

@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
+import { resolveOrderDisplayCode } from '@/lib/orderDisplayCode';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { parseItemNotes, extractPaymentName } from '@/utils/orderNotesDisplay';
@@ -136,7 +137,7 @@ export function OrderDetailDialog({ orderId, open, onOpenChange }: OrderDetailDi
           <>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-3">
-                <span className="text-xl font-mono">#{order.order_code}</span>
+                <span className="text-xl font-mono">#{resolveOrderDisplayCode({ shortCode: order.short_code, orderCode: order.order_code, dailyNumber: order.daily_number })}</span>
                 <Badge variant="secondary" className={cn('text-xs', statusColors[order.status])}>
                   {statusLabels[order.status] || order.status}
                 </Badge>
