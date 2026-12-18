@@ -11,7 +11,7 @@ vi.mock('@/integrations/supabase/client', () => {
   return { supabase: { from: (table: string) => { tables.read.push(table); return chain(table); } } };
 });
 
-import { groupItemsByStation } from './printRouting';
+import { groupItemsByStation, loadPrintRouting, planOrderEditJobs } from './printRouting';
 
 const cart = [
   { name: 'X-Burger', category: 'Lanches', sub: null },
@@ -48,6 +48,36 @@ describe('divisão do pedido por impressora', () => {
     expect(await group()).toEqual([
       { station_id: 'cozinha', items: [cart[0], cart[2]] },
       { station_id: 'salao', items: [cart[1]] },
+    ]);
+  });
+});
+
+describe('adicionar itens em pedido em preparação', () => {
+  const plan = async (receipt: { html: string; label: string } | null = { html: 'recibo', label: 'RECIBO' }) =>
+    planOrderEditJobs(await loadPrintRouting('loja'), {
+      companyId: 'loja',
+      deltaItems: cart,
+      getCategoryName: (i) => i.category,
+      getSubcategoryId: (i) => i.sub,
+      buildProductionHtml: (items) => items.map((i) => i.name).join('+'),
+      productionLabel: 'EDIÇÃO',
+      receipt,
+    });
+
+  it('Multi-impressoras: cada item adicionado sai na estação da sua categoria ou subcategoria', async () => {
+    tables.data.store_settings = [{ value: 'true' }];
+    expect(await plan()).toEqual([
+      { company_id: 'loja', html_content: 'X-Burger+Suco', label: 'EDIÇÃO', station_id: 'cozinha', job_type: 'production', printed: false },
+      { company_id: 'loja', html_content: 'Coca', label: 'EDIÇÃO', station_id: 'salao', job_type: 'production', printed: false },
+      { company_id: 'loja', html_content: 'recibo', label: 'RECIBO', station_id: 'cozinha', job_type: 'receipt', printed: false },
+    ]);
+  });
+
+  it('Impressora única: um papel de produção e o recibo, sem estação, como antes', async () => {
+    tables.data.store_settings = [];
+    expect(await plan()).toEqual([
+      { company_id: 'loja', html_content: 'X-Burger+Coca+Suco', label: 'EDIÇÃO' },
+      { company_id: 'loja', html_content: 'recibo', label: 'RECIBO' },
     ]);
   });
 });

@@ -21,6 +21,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { PDVV2CategoryBrowser } from '@/components/pdv-v2/PDVV2CategoryBrowser';
 import { PDVOptionalsDialog } from '@/components/pdv/PDVOptionalsDialog';
 import { generateProductionTicketHTML } from '@/utils/printProductionTicket';
+import { enqueueOrderEditPrints } from '@/utils/printRouting';
 import { computeReadyOffsetMinutes } from '@/utils/estimatedReadyOffset';
 import { stripDescMarkers, extractPaymentName } from '@/utils/orderNotesDisplay';
 import { cn } from '@/lib/utils';
@@ -970,30 +971,38 @@ export function OrderEditDialog({
       const deltaItems: WorkingItem[] = [...inserts, ...updates];
 
       // Comanda de produção delta + recibo atualizado → print_queue.
+      // Com Multi-impressoras, cada item vai para a estação da sua
+      // categoria/subcategoria; com Impressora única nada muda.
       try {
-        if (deltaItems.length > 0) {
-          const html = buildDeltaProductionHtml(deltaItems, []);
-          await supabase.from('print_queue').insert({
-            company_id: companyId,
-            html_content: html,
-            label: `EDIÇÃO ${order.customerName} #${order.orderCode || order.dailyNumber}`,
-          } as any);
-        }
+        const productOf = (it: WorkingItem) => {
+          const id = it.pendingProductId || it.productId;
+          const cleanName = cleanProductName(it.name);
+          return (
+            (id && products.find((p) => p.id === id)) ||
+            products.find((p) => p.name.trim() === cleanName.trim())
+          );
+        };
         // Só reimprime recibo se algo mudou (itens, entrega ou pagamento).
         const shouldReprintReceipt =
           deltaItems.length > 0 || modalityChanged || paymentChanged;
-        if (shouldReprintReceipt) {
-          const receiptHtml = buildUpdatedReceiptHtml(working, {
-            deliveryAddress: finalDeliveryAddress,
-            notes: newNotes,
-            deliveryFee: newDeliveryFee,
-          });
-        await supabase.from('print_queue').insert({
-          company_id: companyId,
-            html_content: receiptHtml,
-          label: `RECIBO EDITADO #${order.orderCode || order.dailyNumber}`,
-        } as any);
-        }
+        await enqueueOrderEditPrints<WorkingItem>({
+          companyId,
+          deltaItems,
+          getCategoryName: (it) => productOf(it)?.category ?? null,
+          getSubcategoryId: (it) => productOf(it)?.subcategoryId ?? null,
+          buildProductionHtml: (items) => buildDeltaProductionHtml(items, []),
+          productionLabel: `EDIÇÃO ${order.customerName} #${order.orderCode || order.dailyNumber}`,
+          receipt: shouldReprintReceipt
+            ? {
+                html: buildUpdatedReceiptHtml(working, {
+                  deliveryAddress: finalDeliveryAddress,
+                  notes: newNotes,
+                  deliveryFee: newDeliveryFee,
+                }),
+                label: `RECIBO EDITADO #${order.orderCode || order.dailyNumber}`,
+              }
+            : null,
+        });
       } catch (e) {
         console.warn('[OrderEdit] Falha ao enfileirar impressão:', e);
       }

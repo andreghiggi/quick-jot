@@ -524,3 +524,78 @@ export async function enqueueProductionByStation(
     orderOrigin,
   );
 }
+
+/**
+ * Impressões de "Adicionar itens" (edição de pedido em preparação).
+ * Multi-impressoras: uma comanda por estação da categoria/subcategoria e
+ * recibo na estação de recibos. Impressora única: as mesmas linhas de antes.
+ */
+export function planOrderEditJobs<T>(
+  loaded: LoadedPrintRouting,
+  input: {
+    companyId: string;
+    deltaItems: T[];
+    getCategoryName: (item: T) => string | null | undefined;
+    getSubcategoryId: (item: T) => string | null | undefined;
+    buildProductionHtml: (items: T[]) => string;
+    productionLabel: string;
+    receipt?: { html: string; label: string } | null;
+  },
+): Record<string, unknown>[] {
+  const { routing, categoryIdByName, receiptStationId } = loaded;
+  const multi = routing.enabled && routing.stationIds.size > 0;
+  const jobs: Record<string, unknown>[] = [];
+
+  if (input.deltaItems.length > 0) {
+    if (!multi) {
+      jobs.push({
+        company_id: input.companyId,
+        html_content: input.buildProductionHtml(input.deltaItems),
+        label: input.productionLabel,
+      });
+    } else {
+      const groups = groupByStation(routing, input.deltaItems, (item) => {
+        const name = input.getCategoryName(item);
+        return {
+          categoryId: name ? categoryIdByName.get(name) ?? null : null,
+          subcategoryId: input.getSubcategoryId(item) ?? null,
+        };
+      });
+      for (const group of groups) {
+        if (!group.items.length) continue;
+        jobs.push({
+          company_id: input.companyId,
+          html_content: input.buildProductionHtml(group.items),
+          label: input.productionLabel,
+          station_id: group.station_id,
+          job_type: 'production',
+          printed: false,
+        });
+      }
+    }
+  }
+
+  if (input.receipt) {
+    jobs.push({
+      company_id: input.companyId,
+      html_content: input.receipt.html,
+      label: input.receipt.label,
+      ...(multi && receiptStationId
+        ? { station_id: receiptStationId, job_type: 'receipt', printed: false }
+        : {}),
+    });
+  }
+  return jobs;
+}
+
+export async function enqueueOrderEditPrints<T>(
+  input: Parameters<typeof planOrderEditJobs<T>>[1],
+): Promise<number> {
+  const loaded = await loadPrintRouting(input.companyId);
+  const jobs = planOrderEditJobs(loaded, input);
+  for (const job of jobs) {
+    const { error } = await supabase.from('print_queue').insert(job as never);
+    if (error) throw error;
+  }
+  return jobs.length;
+}
